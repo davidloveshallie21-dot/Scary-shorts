@@ -22,7 +22,7 @@ def ff(inp, out, chain):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", inp, "-af", chain.rstrip(",") or "anull", "-ac", "1", "-ar", str(SR), out], check=True)
 def spoken(txt):
     import re
-    txt = re.sub(r'\b([AP])\.? ?M\b\.?', lambda m: ('ay em' if m.group(1) == 'A' else 'pee em'), txt)
+    txt = re.sub(r'\b([AP])\.? ?M\b\.?', lambda m: m.group(1) + 'M', txt)
     return txt
 def trim(a):
     nz = np.nonzero(np.abs(a) > 0.01)[0]; return a[max(0, nz[0] - 200): nz[-1] + 1200]
