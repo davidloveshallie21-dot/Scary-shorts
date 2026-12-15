@@ -11,15 +11,19 @@ K = Kokoro(os.path.join(HERE, "kokoro.onnx"), os.path.join(HERE, "voices.bin"))
 SR = 48000
 PHONE = "highpass=f=300,lowpass=f=3400,acrusher=bits=11:mix=0.2,"
 VOICES = {  # kokoro voice, speed, ffmpeg chain (before tempo fit)
-    "narr": ("am_onyx", 0.92, "equalizer=f=140:t=q:w=1:g=3,"),
-    "narrphone": ("am_onyx", 0.95, PHONE),
-    "woman": ("af_nicole", 0.9, PHONE + "tremolo=f=5:d=0.12,"),
-    "guard": ("am_michael", 1.0, PHONE),
-    "man": ("am_fenrir", 0.9, "asetrate=24000*0.8,aresample=24000," + PHONE),
-    "manclose": ("am_fenrir", 0.85, "asetrate=24000*0.78,aresample=24000,highpass=f=100,"),
+    "narr": ("am_michael", 1.0, ""),
+    "narrphone": ("am_michael", 1.0, PHONE),
+    "woman": ("af_bella", 0.95, PHONE),
+    "guard": ("bm_george", 1.0, PHONE),
+    "man": ("am_fenrir", 0.95, "asetrate=24000*0.86,aresample=24000," + PHONE),
+    "manclose": ("am_fenrir", 0.92, "asetrate=24000*0.85,aresample=24000,highpass=f=100,"),
 }
 def ff(inp, out, chain):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", inp, "-af", chain.rstrip(",") or "anull", "-ac", "1", "-ar", str(SR), out], check=True)
+def spoken(txt):
+    import re
+    txt = re.sub(r'\b([AP])\.? ?M\b\.?', lambda m: ('ay em' if m.group(1) == 'A' else 'pee em'), txt)
+    return txt
 def trim(a):
     nz = np.nonzero(np.abs(a) > 0.01)[0]; return a[max(0, nz[0] - 200): nz[-1] + 1200]
 
@@ -28,13 +32,13 @@ MATCH = json.load(open(sys.argv[3]))["lines"] if len(sys.argv) > 3 else None
 t = 0.6; out = []; chunks = []
 for i, (say, cap, pause, voice) in enumerate(LINES):
     kv, spd, chain = VOICES[voice]
-    a, sr = K.create(say, voice=kv, speed=spd, lang="en-us")
+    a, sr = K.create(spoken(say), voice=kv, speed=spd, lang="en-us")
     sf.write(f"{OUT}/raw{i}.wav", a, sr); ff(f"{OUT}/raw{i}.wav", f"{OUT}/fx{i}.wav", chain)
     a = trim(sf.read(f"{OUT}/fx{i}.wav")[0])
     if MATCH:
-        tgt = MATCH[i]["end"] - MATCH[i]["start"]; r = float(np.clip(len(a) / SR / tgt, 0.8, 1.3))
-        if abs(r - 1) > 0.02:
-            ff(f"{OUT}/fx{i}.wav", f"{OUT}/fit{i}.wav", f"atempo={r:.4f}"); a = trim(sf.read(f"{OUT}/fit{i}.wav")[0])
+        tgt = MATCH[i]["end"] - MATCH[i]["start"]; r = len(a) / SR / tgt
+        if r > 1.0:  # only speed up (never slow down), and only if the line would overrun its slot
+            ff(f"{OUT}/fx{i}.wav", f"{OUT}/fit{i}.wav", f"atempo={min(r, 1.15):.4f}"); a = trim(sf.read(f"{OUT}/fit{i}.wav")[0])
         start = MATCH[i]["start"]
         nxt = MATCH[i + 1]["start"] - 0.08 if i + 1 < len(MATCH) else None
         if nxt and start + len(a) / SR > nxt:
@@ -44,7 +48,7 @@ for i, (say, cap, pause, voice) in enumerate(LINES):
     if voice in ("woman", "manclose"):
         e = np.convolve(np.abs(a), np.ones(400) / 400, "same")
         hiss = sosfilt(butter(2, [2000, 7000], "bandpass", fs=SR, output="sos"), np.random.default_rng(i).normal(0, 1, len(a)))
-        a = 0.7 * a + 1.6 * e * hiss
+        a = 0.85 * a + 0.8 * e * hiss
     d = len(a) / SR
     out.append({"start": round(start, 3), "end": round(start + d, 3), "cap": cap}); chunks.append((start, a)); t = start + d + pause
 total = (MATCH and json.load(open(sys.argv[3]))["total"]) or t + 0.4

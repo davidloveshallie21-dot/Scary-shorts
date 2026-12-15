@@ -80,7 +80,7 @@ class Mix:
     def write(self, vo_path, out):
         N = self.N; vo = np.load(vo_path).astype(np.float64)[:N]; vo = np.pad(vo, (0, N - len(vo)))
         ir = self.rng.normal(0, 1, int(0.9*SR))*np.exp(-np.arange(int(0.9*SR))/SR*7); ir /= np.abs(ir).sum()/6
-        vo = vo + 0.18*fftconvolve(vo, ir)[:N]
+        vo = vo + 0.07*fftconvolve(vo, ir)[:N]
         ve = np.convolve(np.abs(vo), np.ones(4800)/4800, "same"); duck = 1 - 0.45*np.clip(ve*12, 0, 1)
         L, R = self.L*duck, self.R*duck; m = max(np.max(np.abs(L)), np.max(np.abs(R)))
         L /= m/0.5; R /= m/0.5; vo /= np.max(np.abs(vo))/0.75
