@@ -3,7 +3,7 @@ import sys, math, numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFont
 import nst
 from nst import R, V, W, H, ease, lerp, cam, blend, shake, fade
-TL = nst.set_timeline("ep2vo/timeline.json"); DUR = TL["total"]
+TL = nst.set_timeline("ep2vo_k/timeline.json"); DUR = TL["total"]
 rng = np.random.default_rng(2)
 
 # ---------------- elevator (1296x2304)

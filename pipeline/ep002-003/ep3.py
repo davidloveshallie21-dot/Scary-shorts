@@ -3,7 +3,7 @@ import sys, math, numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import nst
 from nst import R, V, W, H, ease, lerp, cam, blend, shake, fade
-TL = nst.set_timeline("ep3vo/timeline.json"); DUR = TL["total"]
+TL = nst.set_timeline("ep3vo_k/timeline.json"); DUR = TL["total"]
 rng = np.random.default_rng(3)
 
 def glowadd(img, light, k=60): return cv2.add(img, R.glow(light, k))
