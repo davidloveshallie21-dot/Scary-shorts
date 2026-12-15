@@ -12,3 +12,14 @@ New episodes: copy the latest `pipeline/epNNN` folder, write a NEW original stor
 `https://raw.githubusercontent.com/davidloveshallie21-dot/Scary-shorts/main/videos/<file>`.
 
 Log every episode in `EPISODES.md` so stories never repeat.
+
+## Latest toolkit (use this): `pipeline/ep002-003/`
+- `make_vo2.py lines.json outdir` – narration from a JSON list of [spoken text, caption, pause, voice]; voices: narr, narrphone, woman, guard, man, manclose.
+- `nst.py` – shared helpers: set_timeline, finish (vignette/grain/captions), fog, whip pan, scare (full-frame face jump scare), end_card(lines), encode (renders scenes, joins, muxes), stills (contact sheet).
+- `mix.py` – Mix class: drone, ring, ticks, steps, heartbeat, buzz, crackles, wind, creak, ding, knock, whoosh, thud, sting, boom, riser, scream_burst, whisper_tex; `write()` ducks the bed under the narration.
+- `ep2.py`, `ep3.py` – full episode examples (`python3 epN.py stills 3 10 20` / `python3 epN.py video`). Run from a folder that has render.py, render2.py and ep1's `vo/timeline.json` (copy from pipeline/ep001/).
+- Hide captions on the jump scare and end card (`caption=t < scare_start`).
+
+## Limits
+- Windsor.ai free plan: **1 YouTube upload per day** (resets midnight Pacific). Upload only one video per run.
+- Videos must be under 100 MB for Windsor.ai.
