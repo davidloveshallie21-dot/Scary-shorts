@@ -23,3 +23,12 @@ Log every episode in `EPISODES.md` so stories never repeat.
 ## Limits
 - Windsor.ai free plan: **1 YouTube upload per day** (resets midnight Pacific). Upload only one video per run.
 - Videos must be under 100 MB for Windsor.ai.
+
+## Voice (use this, not flite): `pipeline/ep002-003/make_vo3.py`
+Natural neural narration with Kokoro. Setup each run (files are too big for the repo):
+```
+pip install --break-system-packages -q kokoro-onnx soundfile
+curl -sL -o pipeline/ep002-003/kokoro.onnx https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx
+curl -sL -o pipeline/ep002-003/voices.bin https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
+```
+(Do not commit kokoro.onnx / voices.bin.) Then `python3 make_vo3.py lines.json outdir` (same lines.json format as make_vo2). Voices: narr = am_onyx, woman = af_nicole (phone), guard = am_michael (phone), man/manclose = am_fenrir pitched down. If the install or download fails, fall back to make_vo2.py (flite) and say so in the run summary.
