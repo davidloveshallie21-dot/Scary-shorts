@@ -43,6 +43,7 @@ Log every episode in `EPISODES.md` so stories never repeat.
 - Hide captions on the jump scare and end card (`caption=t < scare_start`).
 
 ## Limits
+- TWO episodes a day (from 2026-12-16): the morning run (11:34 AM ET) makes one and auto-uploads it to YouTube; the evening run (7:13 PM ET) makes another, does NOT upload it, and logs it in EPISODES.md as "EVENING - owner posts by hand" (owner posts it to YouTube + TikTok). Each run must avoid the premise, character and scare structure of the run before it.
 - Windsor.ai free plan: **1 YouTube upload per day** (resets midnight Pacific). Upload only one video per run.
 - Videos must be under 100 MB for Windsor.ai.
 
