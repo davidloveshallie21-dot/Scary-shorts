@@ -1,5 +1,10 @@
 # Night Shift Tales – daily Short pipeline
 
+## LENGTH (from 2026-12-16): TikTok-eligible
+Every episode must be MORE than 60 seconds so it qualifies for TikTok's Creator Rewards (owner posts to TikTok by hand; we only auto-post to YouTube).
+Target a total video length of 70-90 seconds (narration ~65-85 s + end card). Hard limits: at least 65 s total, at most 170 s (YouTube Shorts cap is 3 min).
+Longer stories need more scenes and more visual change: a new shot or camera move every 3-6 seconds so it never sits still. Render takes roughly 15-20 minutes at this length.
+
 ## VARIETY RULES (owner request — keep episodes unpredictable)
 - Do NOT reuse the same main character every time. Design a new protagonist for most stories (different age, gender, look, job, setting) using the same drawing style; the night clerk `clerk()` is only for occasional returns.
 - Do NOT always put the scare at the end. Vary the structure: an early jump scare in the first 10 seconds then a slow-burn ending; a fake-out scare mid-story then the real one; a quiet, unsettling ending with no jump scare at all; two scares; a final twist that is creepy rather than loud. Don't use the same structure two episodes in a row, and note the structure used in EPISODES.md.
