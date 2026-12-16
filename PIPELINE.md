@@ -1,5 +1,17 @@
 # Night Shift Tales – daily Short pipeline
 
+## CURRENT STYLE (from episode 4 on): cartoon 2D animation — use `pipeline/ep004-cartoon/`
+The owner wants the look of animated horror-story channels: semi-realistic 2D cartoon art with thin ink outlines,
+flat colors + cel shading, muted purple-gray night grade, detailed interior sets, the main character ON SCREEN,
+and plain white subtitle captions in a dark box (not the yellow word-by-word captions).
+- `toonkit.py`: `Toon` drawing class (outlined shapes at 2x, glow layer, `sprite=True` gives RGBA), `cam`, `paste` (sprite with scale/rotation/alpha), `grade` (night tint, vignette, `red=` for alarms/danger), subtitles (`build_subs`, `finish(fr, t, subs)`), `end_card`, `encode`, `contact`.
+- Recurring characters: `clerk(pose, eyes, mouth, look)` — the night clerk (curly brown hair, navy staff jacket); poses idle/phone, eyes open/wide/half/closed, mouth closed/open/gasp. `ghost(tilt, grin)` — the smiling woman (Room 408 arc). Add new characters in the same style (thin ink lines, cel shade) for new stories; the clerk can narrate any "night shift" story.
+- `ep4.py` is the full template: sets drawn once with `Toon`, scenes in `render(t)`, blinks/expressions by swapping cached sprite variants, shakes, smoke, phone display text, jump scare, sound design (`mix.py`), `python3 ep4.py stills …` then `python3 ep4.py video`.
+- Narration: `make_vo3.py` (Kokoro, voice am_michael — see Voice section). Scene times come from the narration timeline, so write the lines first, then set scene boundaries from `ep4vo/timeline.json`.
+- A full render takes ~9 minutes on 2 cores.
+
+# Night Shift Tales – daily Short pipeline
+
 Each episode is a ~45–58s vertical (1080x1920, 30fps) animated horror Short, made entirely in code:
 
 1. `vo/make_vo.py` – narration with ffmpeg's built-in `flite` voices (narrator `rms`; phone voices `slt`/`kal16`/`awb` with phone filters). Writes `vo/timeline.json` + `vo/vo.npy`. Each line has spoken text, caption text, and a pause.
