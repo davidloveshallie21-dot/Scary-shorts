@@ -1,5 +1,10 @@
 # Night Shift Tales – daily Short pipeline
 
+## VARIETY RULES (owner request — keep episodes unpredictable)
+- Do NOT reuse the same main character every time. Design a new protagonist for most stories (different age, gender, look, job, setting) using the same drawing style; the night clerk `clerk()` is only for occasional returns.
+- Do NOT always put the scare at the end. Vary the structure: an early jump scare in the first 10 seconds then a slow-burn ending; a fake-out scare mid-story then the real one; a quiet, unsettling ending with no jump scare at all; two scares; a final twist that is creepy rather than loud. Don't use the same structure two episodes in a row, and note the structure used in EPISODES.md.
+- Vary settings, creatures, color palettes and endings (not always "Follow for Part N").
+
 ## CURRENT STYLE (from episode 4 on): cartoon 2D animation — use `pipeline/ep004-cartoon/`
 The owner wants the look of animated horror-story channels: semi-realistic 2D cartoon art with thin ink outlines,
 flat colors + cel shading, muted purple-gray night grade, detailed interior sets, the main character ON SCREEN,
