@@ -7,6 +7,8 @@ import toonkit as K
 from toonkit import W, H, ease, lerp, fade, shake
 import long1art as A
 from long1art import put
+import toonfx as X
+FX = __import__('os').environ.get('FX', '1') == '1'  # polish layer (set FX=0 for the old look)
 
 OFF = 4.0  # title card length; narration starts after it
 import os
@@ -19,6 +21,7 @@ SC1 = (E(40) + 0.2, L(41) + 0.35)          # early scare: grouper
 FK = (E(70) - 0.05, L(71) + 0.1)           # fake-out: sea lion
 SC2 = (E(136) + 0.25, L(137) - 0.3)       # big scare
 NO_SUBS = [SC1, FK, SC2]
+SPEECH = X.Speech(np.load("long1vo/vo.npy"), offset=OFF)
 
 NIGHT, DEEPL, RED, MORN, OFFT, EXTT, HOMET = (0.80, 0.90, 1.02), (0.92, 0.98, 0.86), (1.0, 0.85, 0.85), (1.04, 0.96, 0.86), (0.86, 0.92, 0.96), (0.86, 0.88, 1.0), (0.95, 0.88, 0.8)
 
@@ -43,24 +46,34 @@ def IN(hx, hy, sc=0.8, pose="idle", eyes="open", mouth="closed", look=(0, 0), fl
         x = hx(u) if callable(hx) else hx; y = hy(u) if callable(hy) else hy
         y += bob * abs(math.sin(t * 5.5)) * 40
         e = eyes(u) if callable(eyes) else eyes; mo = mouth(u) if callable(mouth) else mouth; lk = look(u) if callable(look) else look
+        fl = flip if flipat is None else (u > flipat) != flip
+        po = pose(u) if callable(pose) else pose; r_ = rot(t) if callable(rot) else rot
+        if FX:
+            if not noblink: e = X.blink_eyes(e, t, 0.4); lk = X.eye_darts(lk, t, 0.4, 0.2)
+            if speak: mo = SPEECH.mouth(t, ("closed", "open", "gasp"))
+            X.put_actor(lay, A.ines(po, e, mo, lk, copy), x - 380 * sc, y - 420 * sc, sc, X.breath(t, 0.4) if not noblink else (1, 1, 0, 0), alpha, fl, r_)
+            return lay
         if not noblink and e in ("open", "wide", "half") and blink(t): e = "closed"
         if speak and talk(t): mo = "open"
-        fl = flip if flipat is None else (u > flipat) != flip
-        po = pose(u) if callable(pose) else pose
-        put(lay, A.ines(po, e, mo, lk, copy), x - 380 * sc, y - 420 * sc, sc, alpha, fl, rot(t) if callable(rot) else rot)
+        put(lay, A.ines(po, e, mo, lk, copy), x - 380 * sc, y - 420 * sc, sc, alpha, fl, r_)
         return lay
-    return f
+    f.person = True; return f
 
 def WA(hx, hy, sc=0.85, eyes="open", mouth="closed", look=(0, 0), phone=False, speak=False, alpha=1.0, black_at=None):
     def f(lay, t, u):
-        x = hx(u) if callable(hx) else hx; e = eyes
-        if e in ("open", "half") and blink(t, 1.3, 3.9): e = "closed"
-        mo = "open" if speak and talk(t) else mouth
+        x = hx(u) if callable(hx) else hx; e = eyes; lk = look
         al = alpha(u) if callable(alpha) else alpha
-        spr = A.walt_black() if (black_at is not None and u > black_at) else (A.walt_phone(e, mo, look) if phone else A.walt(e, mo, look))
-        put(lay, spr, x - 380 * sc, hy - 420 * sc, sc, al)
+        if FX:
+            e = X.blink_eyes(e, t, 1.9, 4.3); lk = X.eye_darts(look, t, 1.9, 0.15)
+            mo = SPEECH.mouth(t, ("closed", "open")) if speak else mouth
+        else:
+            if e in ("open", "half") and blink(t, 1.3, 3.9): e = "closed"
+            mo = "open" if speak and talk(t) else mouth
+        spr = A.walt_black() if (black_at is not None and u > black_at) else (A.walt_phone(e, mo, lk) if phone else A.walt(e, mo, lk))
+        if FX: X.put_actor(lay, spr, x - 380 * sc, hy - 420 * sc, sc, X.breath(t, 1.9), al)
+        else: put(lay, spr, x - 380 * sc, hy - 420 * sc, sc, al)
         return lay
-    return f
+    f.person = True; return f
 
 def VB(fx, fy, sc=0.5, hair=False, arms="down", alpha=1.0, jacket=False):
     def f(lay, t, u):
@@ -107,7 +120,7 @@ def deep(mode="dark", hands=False, feet=False, lvl=None, gear=False, bub=False, 
         if feet: put(lay, A.FEET, 0, 0)
         if gear: put(lay, A.divegear(), 700, 760, 0.7)
         return lay
-    return f
+    f.atm = "dust" if mode in ("lit", "dark") else None; return f
 
 FISH = [("fish", (230, 150, 50), 150, 260, 160), ("shark", (110, 120, 130), 520, 160, -110), ("fish", (220, 220, 80), 120, 420, 200), ("ray", (80, 100, 110), 380, 520, 90),
         ("fish", (60, 120, 220), 140, 330, -170), ("fish", (230, 100, 120), 110, 210, 140), ("grouper", (120, 116, 100), 420, 640, -60), ("fish", (240, 200, 90), 130, 120, 180),
@@ -124,7 +137,7 @@ def tunnel(mode="n", fish="swim", refl=None):
         if refl: refl(lay, t)
         put(lay, FG, 0, 0)
         return lay
-    return f
+    f.atm = "water" if mode == "n" else None; return f
 
 def jelly(crowd=0.0, mode="n"):
     def f(t):
@@ -136,9 +149,12 @@ def jelly(crowd=0.0, mode="n"):
                 col = ((220, 150, 230), (240, 170, 120), (150, 200, 250))[ti]
                 put(lay, A.jelly(col, int(t * 2 + j) % 2), bx + 10 * math.sin(t * 0.8 + j), by, 0.85 - 0.08 * (j % 3), 0.9)
         return lay
-    return f
+    f.atm = "water"; return f
 
-def static(img): return lambda t: img.copy()
+def static(img):
+    f = lambda t: img.copy()
+    f.atm = "water" if any(img is v for v in (A.TOUCH[True], A.TOUCH[False], A.LOBBY["n"])) else ("dust" if any(img is v for v in (A.OFFICE["n"], A.GIFT["n"], A.HOME, A.LOBBY["m"])) else None)
+    return f
 
 # office monitors
 THUMB = {}
@@ -171,7 +187,7 @@ def office(mode="n", chars_desk=None, off7=False):
         lay = A.OFFICE[mode].copy()
         if mode == "n": monitors(lay, t, off7(t) if callable(off7) else off7)
         return lay
-    return f
+    f.atm = "dust" if mode == "n" else None; return f
 
 DESK_Y = 880
 def desk_front(base):  # re-draw the desk in front of a seated character
@@ -192,7 +208,7 @@ def flashlight(fr, cx, cy, r=330, amb=0.38):
 def FL(cx, cy, r=330, amb=0.38):
     return lambda fr, t, u: flashlight(fr, cx(u, t) if callable(cx) else cx, cy(u, t) if callable(cy) else cy, r, amb)
 def CC(cam, place, h, m, s=0, t_start=None):
-    return lambda fr, t, u: A.cctv(fr, t, cam, place, A.clock_str(h, m, s, t - (t_start or 0)))
+    f = lambda fr, t, u: A.cctv(fr, t, cam, place, A.clock_str(h, m, s, t - (t_start or 0))); f.cc = True; return f
 def SHK(amp, decay=None):
     def f(fr, t, u):
         a = amp * (max(0.0, 1 - u / decay) if decay else 1)
@@ -486,9 +502,17 @@ def render(t):
         c = mv(a, b, su)
     else: c = mv(c0, c1, u)
     lay = layer(t)
+    people = any(getattr(ch, "person", False) for ch in chars); is_cc = any(getattr(f, "cc", False) for f in fx)
+    if FX and people and not is_cc: lay = X.dof(lay, c[2])
     for ch in chars: lay = ch(lay, t, u)
+    if FX and not is_cc: c = X.handheld(c, t)
     fr = V(lay, c)
     fr = K.grade(fr, tint=tint, red=red)
+    if FX and not is_cc:
+        atm = getattr(layer, "atm", None)
+        if atm == "water": fr = X.caustics(fr, t, 16 if red == 0 else 8)
+        elif atm == "dust": fr = X.dust(fr, t)
+        if atm: fr = X.bloom(fr)
     for f in fx: fr = f(fr, t, u)
     if t - t0 < 0.2 and k > 0: fr = fade(fr, 0.35 + 0.65 * (t - t0) / 0.2)
     if END0 - 0.5 < t: fr = fade(fr, (END0 - t) / 0.5)
