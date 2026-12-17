@@ -437,7 +437,7 @@ def candle_light(fr, t, strength):
 
 def render(t):
     if t < OFF: return K.finish(A.title_card(t), t)
-    if t >= END0: return K.finish(K.end_card(t - END0, ("A new story every night.",)), t)
+    if t >= END0: return K.finish(K.end_card(t - END0, ("Would you have sat down?", "Tell me in the comments.")), t)
     k = max(0, np.searchsorted(STARTS, t, side="right") - 1)
     t0, layer, c0, c1, chars, tint, fx = SHOTS[k]
     t1 = SHOTS[k + 1][0] if k + 1 < len(SHOTS) else END0

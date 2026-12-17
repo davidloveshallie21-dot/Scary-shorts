@@ -402,7 +402,7 @@ def build_flashback():
 
 def title_card(u, title="THE EMPTY CHAIR"):
     im = Image.new("RGB", (K.W, K.H), (8, 6, 10)); d = ImageDraw.Draw(im)
-    d.text((K.W / 2, 330), "NIGHT SHIFT TALES", font=ImageFont.truetype(K.FONT_B, 40), fill=(200, 30, 30), anchor="mm")
+    d.text((K.W / 2, 330), "DREAD ARCHIVE", font=ImageFont.truetype(K.FONT_B, 40), fill=(200, 30, 30), anchor="mm")
     d.text((K.W / 2, 480), title, font=ImageFont.truetype(FB, 140), fill=(226, 220, 214), anchor="mm")
     d.text((K.W / 2, 640), "an original animated horror story", font=ImageFont.truetype(K.FONT_B, 40), fill=(170, 166, 160), anchor="mm")
     fr = np.array(im); return K.fade(fr, min(1, u / 0.5))
