@@ -28,6 +28,12 @@ Good stories take real work, and keeping them fresh takes even more. Outline fir
 ## CHANNEL = DREAD ARCHIVE (owner, 2026-12-17)
 - Title cards say `DREAD ARCHIVE  ·  FILE #NNN` (long videos numbered in LONG.md order; Tank Zero = #001, The Empty Chair = #002). End cards say DREAD ARCHIVE plus a one-line question for the comments. Never "Night Shift Tales" again. Branding art: `pipeline/branding/brand.py`.
 - LENGTH (owner, 2026-12-17): from long003 on, every long video is 25-35 minutes (about 4,000-5,500 narrated words, ~280-380 lines). Plan the outline with more escalations and a mid-video twist so the length is earned, not padded.
+- ENGAGEMENT (owner, 2026-12-17): long videos must stay entertaining all the way through and never lose the plot.
+  - The outline has one clear spine: what the lead wants, what stands in the way, and what it costs. Every scene must move that forward or deepen it. If a scene could be cut without losing anything, cut it.
+  - Something changes every 2-3 minutes: a new clue, a reveal, a scare, a reversal or a decision. Never more than 3 minutes of pure setup or explanation.
+  - Big beats at roughly 25%, 50% (a mid-video twist that reframes everything) and 75%, then the climax and a final sting.
+  - Plant questions early and pay them off later. Keep at least one open question alive at all times so viewers stay to find out.
+  - Before writing lines, check the outline against these rules and against the anti-repetition list.
 - Don't run heavy image jobs while a long render is running (a render died once, likely out of memory).
 
 ## THUMBNAILS & GROWTH (owner analytics review, 2026-12-17) — audience is 25-34, 71% male, 76% US
