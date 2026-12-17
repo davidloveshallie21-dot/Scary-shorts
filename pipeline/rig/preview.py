@@ -24,7 +24,7 @@ def tunnel_bg(t, mode="n", fish=True):
         for i, (k, c, Lf, y, sp) in enumerate([("fish", (230, 150, 50), 150, 260, 160), ("shark", (110, 120, 130), 520, 160, -110), ("fish", (220, 220, 80), 120, 420, 200),
                                                ("ray", (80, 100, 110), 380, 520, 90), ("fish", (60, 120, 220), 140, 330, -170), ("grouper", (120, 116, 100), 420, 600, -60)]):
             x = (t * sp + i * 537) % 3200 - 400 if sp > 0 else 2800 - ((t * -sp + i * 537) % 3200)
-            A.put(lay, A.fish(k, c, Lf), x, y + 20 * math.sin(t + i), 1.0, 1.0, sp < 0)
+            A.put(lay, A.fish(k, c, Lf), x, y + 20 * math.sin(t + i), 1.0, 1.0, sp > 0)
     A.put(lay, FG, 0, 0); return lay
 
 def render(t):

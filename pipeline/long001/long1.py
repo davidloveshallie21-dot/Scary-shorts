@@ -99,7 +99,7 @@ def deep(mode="dark", hands=False, feet=False, lvl=None, gear=False, bub=False, 
         if inside is not None: inside(lay, t)
         if fishy:
             for i, (k, c, Lf, y, sp) in enumerate((("shark", (70, 80, 90), 420, 400, 120), ("fish", (120, 60, 140), 200, 650, -90), ("ray", (60, 70, 80), 360, 800, 70), ("fish", (160, 150, 60), 160, 300, 150))):
-                x = (t * sp + i * 600) % 2200 + 100; put(lay, A.fish(k, c, Lf), x, y, 1.0, 0.9, sp < 0)
+                x = (t * sp + i * 600) % 2200 + 100; put(lay, A.fish(k, c, Lf), x, y, 1.0, 0.9, sp > 0)
         w_ = water(t) if lvl is None else lvl
         if hands: put(lay, A.HANDS, 0, 0)
         draw_water(lay, w_, t)
@@ -118,7 +118,7 @@ def tunnel(mode="n", fish="swim", refl=None):
         if fish == "swim":
             for i, (k, c, Lf, y, sp) in enumerate(FISH):
                 x = (t * sp + i * 537) % 3200 - 400 if sp > 0 else 2800 - ((t * -sp + i * 537) % 3200)
-                put(lay, A.fish(k, c, Lf), x, y + 20 * math.sin(t + i), 1.0, 1.0, sp < 0)
+                put(lay, A.fish(k, c, Lf), x, y + 20 * math.sin(t + i), 1.0, 1.0, sp > 0)
         elif fish == "hide":
             for i in range(9): put(lay, A.fish("fish", FISH[i % 10][1], 50), 1150 + (i % 5) * 30 - 60, 640 + (i // 5) * 25 + 3 * math.sin(t * 2 + i), 1.0, 0.7)
         if refl: refl(lay, t)
