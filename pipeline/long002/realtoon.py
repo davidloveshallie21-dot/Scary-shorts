@@ -53,7 +53,7 @@ class RT(Toon):
 def _sk(c, k): return shade(c, k)
 
 @functools.lru_cache(maxsize=160)
-def person(st: Look, pose="idle", eyes="open", mouth="closed", look=(0.0, 0.0), brows="neutral"):
+def person(st: Look, pose="idle", eyes="open", mouth="closed", look=(0.0, 0.0), brows="neutral", full=False):
     """pose: idle | phone | hand_cheek | scared | flash ; eyes: open | wide | half | closed | down ;
     mouth: closed | open | talk | gasp | smile | grim ; brows: neutral | worried | angry | raised"""
     W_, H_ = 1000, 1400; t = RT(W_, H_); t.smooth = True; cx, cy = 500, 400
@@ -91,6 +91,10 @@ def person(st: Look, pose="idle", eyes="open", mouth="closed", look=(0.0, 0.0), 
     hm = (B["waist"] + B["hip"]) / 2
     tor = P([(-64, 205), (-sw + 26, 232), (-sw, 280), (-B["chest"], 380), (-B["chest"] * 1.01, 440), (-B["chest"] + 6, 500), (-B["waist"], 670), (-hm, 780), (-B["hip"], 880), (-B["hip"] + 4, 1000),
              (B["hip"] - 4, 1000), (B["hip"], 880), (hm, 780), (B["waist"], 670), (B["chest"] - 6, 500), (B["chest"] * 1.01, 440), (B["chest"], 380), (sw, 280), (sw - 26, 232), (64, 205)])
+    if full:
+        hh = hm * 1.04
+        tor = P([(-64, 205), (-sw + 26, 232), (-sw, 280), (-B["chest"], 380), (-B["chest"] * 1.01, 440), (-B["chest"] + 6, 500), (-B["waist"], 670), (-hh, 790), (-hh - 4, 846), (-hh * 0.5, 862), (0, 866),
+                 (hh * 0.5, 862), (hh + 4, 846), (hh, 790), (B["waist"], 670), (B["chest"] - 6, 500), (B["chest"] * 1.01, 440), (B["chest"], 380), (sw, 280), (sw - 26, 232), (64, 205)])
     t.poly(tor, TOPC, LINE, INK)
     t.shadow(P([(B["chest"] * 0.5, 300), (B["chest"], 380), (B["chest"] - 4, 480), (B["waist"], 680), (B["hip"], 960), (B["hip"], 1000), (B["hip"] * 0.55, 1000), (B["waist"] * 0.55, 680), (B["chest"] * 0.55, 480)]), 120)
     if f:   # bust: two under-curves + small shadow crescents (size follows chest_k / build); waist pull lines
@@ -146,6 +150,12 @@ def person(st: Look, pose="idle", eyes="open", mouth="closed", look=(0.0, 0.0), 
     for (a_, b_) in (((-80, 600), (-20, 640)), ((30, 700), (90, 680)), ((-110, 860), (-40, 900))):
         t.shadow(P([a_, (b_[0], b_[1]), (b_[0] + 6, b_[1] + 10), (a_[0] + 6, a_[1] + 12)]), 90)
     t.shadow(P([(-62, 205), (62, 205), (40, 230), (0, 250), (-40, 230)]), 130)   # collar shadow on the chest
+    if full:   # erase every torso detail that fell below the hip-length hem (arms, neck and head are drawn after this)
+        from toonkit import S as _S
+        cut = [(X(-600), Y(846 + 5)), (X(-hh - 6), Y(846 + 5)), (X(-hh * 0.5), Y(862 + 5)), (X(0), Y(866 + 5)), (X(hh * 0.5), Y(862 + 5)), (X(hh + 6), Y(846 + 5)), (X(600), Y(846 + 5)), (X(600), Y(1400)), (X(-600), Y(1400))]
+        cut2 = [(x * _S, y * _S) for x, y in cut]
+        ImageDraw.Draw(t.im).polygon(cut2, fill=(0, 0, 0)); t.md.polygon(cut2, fill=0); t.shd.polygon([(x * 2, y * 2) for x, y in cut], fill=0)
+        ImageDraw.Draw(t.glow).polygon(cut2, fill=(0, 0, 0))
     def arm(s):
         bul = 26 if st.build == "buff" else 12 if st.build == "athletic" else 0
         pts = [(s * (sw - 26), 240), (s * (sw - 2), 256), (s * (B["dlt"] - 6), 290), (s * (B["dlt"] + bul * 0.6), 340), (s * (B["eo"] + bul), 450), (s * B["eo"], 560), (s * (B["eo"] + bul * 0.5), 640), (s * B["wo"], 790),
@@ -346,8 +356,17 @@ def person(st: Look, pose="idle", eyes="open", mouth="closed", look=(0.0, 0.0), 
         cw = AW * 1.15
         t.poly(P([(cx_ + nx * cw / 2 - dx / L_ * 14, cy_ + ny * cw / 2 - dy / L_ * 14), (cx_ + nx * cw / 2, cy_ + ny * cw / 2), (cx_ - nx * cw / 2, cy_ - ny * cw / 2),
                   (cx_ - nx * cw / 2 - dx / L_ * 14, cy_ - ny * cw / 2 - dy / L_ * 14)]), _sk(st.top, 0.85), FINE, INK)   # cuff
-    if pose not in ("scared",): arm(-1)
-    if pose not in ("phone", "scared", "flash"): arm(1)
+    walk = pose.startswith("walk")
+    if pose not in ("scared",) and not walk: arm(-1)
+    if pose not in ("phone", "scared", "flash") and not walk: arm(1)
+    if walk:   # "walk<k>", k in -4..4: arms swing opposite to each other (front view: the forward hand rises toward the middle)
+        k = int(pose[4:]) / 4.0
+        for s in (-1, 1):
+            a_ = k * s
+            elbow = (s * (B["eo"] - 6 - 14 * max(0, a_)), 560 - 16 * abs(a_))
+            wrist = (s * (B["wo"] - 6 - 46 * a_), 790 - 60 * abs(a_) - 30 * max(0, a_))
+            bent_arm(s, elbow, wrist, s > 0)
+            hand_down(X(wrist[0]), Y(wrist[1] + 60), s, 0.95 if f else 1.08)
     if pose == "phone":
         t.smooth = False; t.poly(P([(104, -76), (150, -84), (160, 64), (114, 72)]), (30, 30, 34), FINE, INK); t.line(P([(110, -68), (146, -74)]), (70, 70, 76), 2); t.smooth = True
         bent_arm(1, (B["dlt"] + 70, 390), (168, 100))
