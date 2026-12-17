@@ -30,6 +30,10 @@ class Look:
     mustache: tuple = None
     monster: bool = False           # the mimic: gray skin, black eyes, too-wide grin
     tired: bool = False             # dark rings around the eyes (only for creepy/haunted moments)
+    build: str = "average"          # slim | average | athletic | buff | curvy | heavy  - every character gets their own body
+    chest_k: float = 1.0            # chest/bust size
+    hip_k: float = 1.0
+    shoulder_k: float = 1.0
     cap: tuple = None
     glasses: bool = False
 
@@ -71,20 +75,39 @@ def person(st: Look, pose="idle", eyes="open", mouth="closed", look=(0.0, 0.0), 
     # ---------------- torso / clothes: gendered proportions, waist, chest, arms with shoulders + elbows
     if f: B = dict(sho=150, dlt=172, pit=124, chest=138, waist=106, hip=150, eo=186, ei=150, wo=200, wi=160)
     else: B = dict(sho=214, dlt=242, pit=178, chest=194, waist=164, hip=170, eo=252, ei=200, wo=258, wi=206)
+    BUILDS = {  # multipliers: shoulders, chest, waist, hips, arm thickness
+        "slim": (0.92, 0.9, 0.9, 0.92, 0.85), "average": (1, 1, 1, 1, 1), "athletic": (1.04, 1.04, 0.96, 0.98, 1.08),
+        "buff": (1.16, 1.18, 0.98, 1.0, 1.35), "curvy": (0.98, 1.06, 1.0, 1.22, 1.02), "heavy": (1.08, 1.14, 1.3, 1.2, 1.2)}
+    ks, kc, kw, kh, ka = BUILDS.get(st.build, BUILDS["average"])
+    ks *= st.shoulder_k; kc *= st.chest_k; kh *= st.hip_k
+    for k_ in ("sho", "dlt", "pit"): B[k_] = B[k_] * ks
+    B["chest"] *= kc * ks; B["waist"] *= kw; B["hip"] *= kh
+    aw = (B["eo"] - B["ei"]) * ka                                     # arm thickness
+    for k_ in ("eo", "wo"): B[k_] = B[k_] * ks + (aw - (B["eo"] - B["ei"])) * 0.5
+    B["ei"] = B["eo"] - aw; B["wi"] = B["wo"] - aw * 1.0 + (B["wo"] - B["eo"]) * 0
+    B["ei"] = max(B["ei"], B["waist"] + 24); B["wi"] = max(B["wi"], B["waist"] + 30)
     sw = B["sho"]; TOPC = st.top
     tor = P([(-64, 205), (-sw + 26, 232), (-sw, 280), (-B["chest"], 380), (-B["chest"] + 4, 480), (-B["waist"], 680), (-B["hip"], 960), (-B["hip"] - 4, 1000),
              (B["hip"] + 4, 1000), (B["hip"], 960), (B["waist"], 680), (B["chest"] - 4, 480), (B["chest"], 380), (sw, 280), (sw - 26, 232), (64, 205)])
     t.poly(tor, TOPC, LINE, INK)
     t.shadow(P([(B["chest"] * 0.5, 300), (B["chest"], 380), (B["chest"] - 4, 480), (B["waist"], 680), (B["hip"], 960), (B["hip"], 1000), (B["hip"] * 0.55, 1000), (B["waist"] * 0.55, 680), (B["chest"] * 0.55, 480)]), 120)
-    if f:   # bust: two under-curves + small shadow crescents; waist pull lines
+    if f:   # bust: two under-curves + small shadow crescents (size follows chest_k / build); waist pull lines
+        bk = st.chest_k * (1.12 if st.build in ("curvy", "heavy") else 0.85 if st.build == "slim" else 1.0); by_ = 30 * (bk - 1)
         for s in (-1, 1):
-            t.line(P([(s * 122, 410), (s * 112, 470), (s * 72, 494), (s * 26, 482)]), INK, FINE)
-            t.shadow(P([(s * 116, 466), (s * 72, 494), (s * 26, 484), (s * 66, 512), (s * 108, 496)]), 150)
+            t.line(P([(s * 122 * bk, 410), (s * 112 * bk, 470 + by_), (s * 72 * bk, 494 + by_), (s * 26, 482 + by_)]), INK, FINE)
+            t.shadow(P([(s * 116 * bk, 466 + by_), (s * 72 * bk, 494 + by_), (s * 26, 484 + by_), (s * 66 * bk, 512 + by_), (s * 108 * bk, 496 + by_)]), 150)
             t.line(P([(s * (B["waist"] - 2), 640), (s * (B["waist"] - 30), 690)]), INK, 1)
     else:   # broad flat chest: pec lines + small shadows
         for s in (-1, 1):
-            t.line(P([(s * 150, 410), (s * 100, 428), (s * 40, 430), (s * 10, 422)]), INK, 1)
-            t.shadow(P([(s * 150, 412), (s * 100, 430), (s * 40, 432), (s * 12, 424), (s * 40, 446), (s * 100, 446), (s * 150, 428)]), 100)
+            if st.build in ("buff", "athletic"):   # defined pecs + ab hint
+                pk = 1.0 if st.build == "athletic" else 1.15
+                t.line(P([(s * 176 * pk, 360), (s * 150 * pk, 440), (s * 80, 462), (s * 10, 450)]), INK, FINE)
+                t.shadow(P([(s * 168 * pk, 430), (s * 80, 462), (s * 12, 452), (s * 70, 482), (s * 160 * pk, 462)]), 130)
+                t.line(P([(0, 470), (0, 640)]), _sk(TOPC, 0.7), 1)
+                for k_ in range(2): t.line(P([(-50, 540 + k_ * 70), (50, 540 + k_ * 70)]), _sk(TOPC, 0.78), 1)
+            else:
+                t.line(P([(s * 150, 410), (s * 100, 428), (s * 40, 430), (s * 10, 422)]), INK, 1)
+                t.shadow(P([(s * 150, 412), (s * 100, 430), (s * 40, 432), (s * 12, 424), (s * 40, 446), (s * 100, 446), (s * 150, 428)]), 100)
     if st.top_style in ("tshirt", "sweater", "hoodie"):
         t.arc((X(-78), Y(170), X(78), Y(262)), 10, 170, INK, FINE); t.arc((X(-70), Y(186), X(70), Y(250)), 10, 170, _sk(st.top, 0.7), FINE)  # crew neck seam
         t.line(P([(-B["hip"] + 6, 900), (B["hip"] - 6, 900)]), _sk(TOPC, 0.6), 1)  # hem
@@ -109,12 +132,15 @@ def person(st: Look, pose="idle", eyes="open", mouth="closed", look=(0.0, 0.0), 
             for k in range(3): t.ell((X(-10), Y(520 + k * 140), X(10), Y(538 + k * 140)), (40, 32, 26), 1, INK)
         t.smooth = True
     t.line(P([(-60, 760), (10, 800)]), INK, 1); t.line(P([(40, 860), (110, 840)]), INK, 1)  # body folds
+    if st.build == "heavy":
+        t.line(P([(-B["waist"] + 20, 700), (0, 760), (B["waist"] - 20, 700)]), INK, 1); t.shadow(P([(-B["waist"] + 30, 740), (0, 800), (B["waist"] - 30, 740), (0, 830)]), 110)
     t.poly(P([(-B["chest"] + 14, 400), (-B["chest"] + 30, 380), (-B["waist"] + 30, 680), (-B["waist"] + 16, 700)]), _sk(TOPC, 1.12), 0)   # lit edge
     for (a_, b_) in (((-80, 600), (-20, 640)), ((30, 700), (90, 680)), ((-110, 860), (-40, 900))):
         t.shadow(P([a_, (b_[0], b_[1]), (b_[0] + 6, b_[1] + 10), (a_[0] + 6, a_[1] + 12)]), 90)
     t.shadow(P([(-62, 205), (62, 205), (40, 230), (0, 250), (-40, 230)]), 130)   # collar shadow on the chest
     def arm(s):
-        pts = [(s * (sw - 26), 240), (s * (sw - 2), 256), (s * (B["dlt"] - 6), 290), (s * B["dlt"], 340), (s * B["eo"], 560), (s * B["wo"], 790),
+        bul = 26 if st.build == "buff" else 12 if st.build == "athletic" else 0
+        pts = [(s * (sw - 26), 240), (s * (sw - 2), 256), (s * (B["dlt"] - 6), 290), (s * (B["dlt"] + bul * 0.6), 340), (s * (B["eo"] + bul), 450), (s * B["eo"], 560), (s * (B["eo"] + bul * 0.5), 640), (s * B["wo"], 790),
                (s * B["wi"], 796), (s * B["ei"], 570), (s * B["pit"], 360)]
         t.poly(P(pts), TOPC, LINE, INK)
         t.line(P([(s * (sw - 18), 254), (s * (B["dlt"] - 20), 294), (s * (B["dlt"] - 24), 340)]), _sk(TOPC, 0.6), 1)  # shoulder seam
