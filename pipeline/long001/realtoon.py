@@ -96,9 +96,15 @@ def person(st: Look, pose="idle", eyes="open", mouth="closed", look=(0.0, 0.0), 
     if f:   # bust: two under-curves + small shadow crescents (size follows chest_k / build); waist pull lines
         bk = st.chest_k * (1.3 if st.build == "curvy" else 1.12 if st.build == "heavy" else 0.85 if st.build == "slim" else 1.0); by_ = 40 * (bk - 1)
         for s in (-1, 1):
-            t.line(P([(s * 122 * bk, 410), (s * 112 * bk, 470 + by_), (s * 72 * bk, 494 + by_), (s * 26, 482 + by_)]), INK, FINE)
-            t.shadow(P([(s * 116 * bk, 466 + by_), (s * 72 * bk, 494 + by_), (s * 26, 484 + by_), (s * 66 * bk, 512 + by_), (s * 108 * bk, 496 + by_)]), 150)
-            t.line(P([(s * (B["waist"] - 2), 640), (s * (B["waist"] - 30), 690)]), INK, 1)
+            # rounded form: outer contour, under-curve, highlight on the upper surface, crisp shadow beneath (clothed)
+            t.poly(P([(s * 40, 404), (s * 96 * bk, 400), (s * 120 * bk, 436), (s * 112 * bk, 480 + by_), (s * 72 * bk, 500 + by_), (s * 30, 486 + by_), (s * 22, 444)]), _sk(TOPC, 1.06), 0)
+            t.line(P([(s * 92 * bk, 398), (s * 122 * bk, 432), (s * 116 * bk, 476 + by_), (s * 74 * bk, 500 + by_), (s * 28, 486 + by_)]), INK, FINE)
+            t.poly(P([(s * 54, 416), (s * 86 * bk, 412), (s * 100 * bk, 432), (s * 70, 438)]), _sk(TOPC, 1.18), 0)   # highlight
+            t.shadow(P([(s * 116 * bk, 470 + by_), (s * 74 * bk, 500 + by_), (s * 28, 488 + by_), (s * 70 * bk, 522 + by_), (s * 112 * bk, 504 + by_)]), 190)
+            t.shadow(P([(s * 116 * bk, 440), (s * 122 * bk, 470), (s * 112 * bk, 500 + by_), (s * 100 * bk, 470)]), 110)   # side of the form
+            t.line(P([(s * 118 * bk, 446), (s * 150, 360)]), _sk(TOPC, 0.7), 1)   # fabric tension toward the shoulder
+        t.line(P([(0, 446), (0, 492 + by_)]), _sk(TOPC, 0.6), 1)   # center fold
+        for s in (-1, 1): t.line(P([(s * (B["waist"] - 2), 640), (s * (B["waist"] - 30), 690)]), INK, 1)
     else:   # broad flat chest: pec lines + small shadows
         for s in (-1, 1):
             if st.build in ("buff", "athletic"):   # defined pecs + ab hint

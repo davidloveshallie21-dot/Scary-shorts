@@ -13,9 +13,9 @@ if __import__('os').environ.get('RT', '1') == '1':
 import toonfx as X
 import realtoon as RTN
 RT = __import__('os').environ.get('RT', '1') == '1'   # new character drawing style (owner reference)
-L_INES = RTN.Look(female=True, skin=(206, 176, 150), hair=(30, 26, 30), hair_style="bob", hair_streak=(178, 178, 186), top=(58, 76, 64), top_style="jacket", badge=True, lips=(160, 74, 76))
-L_COPY = RTN.Look(female=True, skin=(150, 158, 160), hair=(30, 26, 30), hair_style="bob", hair_streak=(178, 178, 186), top=(58, 76, 64), top_style="jacket", badge=True, monster=True)
-L_WALT = RTN.Look(female=False, skin=(214, 192, 176), hair=(190, 190, 186), hair_style="short", cap=(46, 54, 74), top=(104, 82, 62), top_style="coat", top2=(150, 52, 48), age=70, mustache=(214, 212, 206), iris=(90, 110, 130))
+L_INES = RTN.Look(female=True, skin=(206, 176, 150), hair=(30, 26, 30), hair_style="bob", hair_streak=(178, 178, 186), top=(58, 76, 64), top_style="jacket", badge=True, lips=(160, 74, 76), build="athletic")
+L_COPY = RTN.Look(female=True, skin=(150, 158, 160), hair=(30, 26, 30), hair_style="bob", hair_streak=(178, 178, 186), top=(58, 76, 64), top_style="jacket", badge=True, monster=True, build="athletic")
+L_WALT = RTN.Look(female=False, skin=(214, 192, 176), hair=(190, 190, 186), hair_style="short", cap=(46, 54, 74), top=(104, 82, 62), top_style="coat", top2=(150, 52, 48), age=70, mustache=(214, 212, 206), iris=(90, 110, 130), build="heavy")
 POSE_RT = {"idle": "idle", "flash": "flash", "phone": "phone", "scared": "scared", "touch": "hand_cheek"}
 MOUTH_RT = {"closed": "closed", "open": "talk", "gasp": "gasp", "smile": "smile", "grin": "grin"}
 def rt_ines(po, e, mo, lk, copy):
