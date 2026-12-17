@@ -30,6 +30,7 @@ def ff(inp, out, chain):
 def spoken(txt):
     import re
     txt = re.sub(r'\b([AP])\.? ?M\b\.?', lambda m: m.group(1) + 'M', txt)
+    txt = re.sub(r'\bTeo\b', 'Tayo', txt); txt = re.sub(r'\bJun\b', 'Joon', txt)   # same pronunciation every time (TAY-oh, JOON)
     return txt
 def trim(a):
     nz = np.nonzero(np.abs(a) > 0.01)[0]; return a[max(0, nz[0] - 200): nz[-1] + 1200]

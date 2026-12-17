@@ -34,6 +34,8 @@ Good stories take real work, and keeping them fresh takes even more. Outline fir
   - Big beats at roughly 25%, 50% (a mid-video twist that reframes everything) and 75%, then the climax and a final sting.
   - Plant questions early and pay them off later. Keep at least one open question alive at all times so viewers stay to find out.
   - Before writing lines, check the outline against these rules and against the anti-repetition list.
+  - CONTINUITY CHECK (owner, 2026-12-17): before VO, list every fact the story states more than once (how many chairs/people, who is seen on which camera, names, times) and make sure every mention, and every picture, agrees. Name pronunciations go in make_vo3.spoken() so every voice says them the same way.
+  - VISUAL CHECK: whenever a line describes someone walking, standing up, entering or being found somewhere, use a full-body shot (`lowbody.py`). Nobody may pass through furniture (draw them behind the table), and contact (grabbing, hugging) must go over or around a body, never through it. Every picture on a wall is a real drawn portrait, never shapes or stick figures.
 - Don't run heavy image jobs while a long render is running (a render died once, likely out of memory).
 
 ## THUMBNAILS & GROWTH (owner analytics review, 2026-12-17) — audience is 25-34, 71% male, 76% US

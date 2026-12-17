@@ -4,6 +4,7 @@ import toonkit as K
 from toonkit import W, H, ease, lerp, fade
 import toonfx as X, realtoon as R
 import long2art as A
+import lowbody as LB
 from long2art import SW, SH, MAYA, RUTH, TEO, JUN, PRICE
 
 OFF = 4.0
@@ -61,13 +62,30 @@ def P_(look, hx, hy, sc, eyes="open", mouth="closed", lk=(0, 0), brows="neutral"
     f.person = True; return f
 
 GUEST_FACE = {"slide": None}
+LEGS = {id(MAYA): LB.Legs((52, 60, 84), (52, 40, 34), "jeans", shoe_kind="boot"),
+        id(PRICE): LB.Legs((30, 34, 52), (20, 20, 22), "pants", belt=(16, 16, 18))}
+def F_(look, hx, hy, sc, eyes="open", mouth="closed", lk=(0, 0), brows="neutral", walk=None, pose="idle", ph=0.0):
+    """full-body actor (head centre at hx, hy like P_). walk(u, t) -> walk-cycle phase in radians, or None to stand."""
+    def f(lay, t, u):
+        x = hx(u) if callable(hx) else hx; y = hy(u) if callable(hy) else hy; s_ = sc(u) if callable(sc) else sc
+        e = eyes(u) if callable(eyes) else eyes; e = X.blink_eyes(e, t, ph)
+        l_ = lk(u) if callable(lk) else lk
+        phs = walk(u, t) if callable(walk) else walk
+        if phs is not None: phs = round(phs / (2 * math.pi) * 16) * (2 * math.pi) / 16      # 16 drawings per cycle
+        spr = LB.full_body(look, LEGS[id(look)], phs, e, mouth, tuple(l_), brows, pose)
+        X.put_actor(lay, spr, x - 500 * s_, y - 400 * s_, s_, X.breath(t, ph) if phs is None else (1, 1, 0, 0), 1.0, shadow=0.4)
+        return lay
+    f.person = True; return f
+def WALK(rate=0.9, until=1.0):
+    return lambda u, t: (t * 2 * math.pi * rate) if u < until else None
+
 def G_(hx, hy, sc, face="slide", alpha=1.0, lean=0.0, eyes=1.0):
     def f(lay, t, u):
         fa = face(u) if callable(face) else face; al = alpha(u) if callable(alpha) else alpha
         spr = A.guest(fa, eyes)
         x0, y0 = hx - 500 * sc, hy - 330 * sc + 6 * math.sin(t * 1.1)
         X.put_actor(lay, spr, x0, y0, sc, (1, 1, 0, lean + 1.2 * math.sin(t * 0.7)), al, shadow=0.25)
-        if fa != "maya" and al > 0.3: A.wick_flames(lay, x0, y0, sc, t)
+        if fa != "maya" and al > 0.3: A.wick_flames(lay, x0, y0, sc, t, fa)
         # wax drips falling from its fingers
         for k in range(3):
             p_ = (t * 0.9 + k * 0.33) % 1.0
@@ -93,7 +111,7 @@ def candles_draw(lay, t, n_lit, y=None, xs=A.CANDLE_X):
         cv2.ellipse(lay, (int(x + lean), int(y - 130 - 20 * fl)), (5, 14), 0, 0, 360, (255, 250, 230), -1, cv2.LINE_AA)
     return lay
 
-def parlor(who=("maya", "teo", "ruth", "jun"), lit=None, guest=0.0, card=None, eyes=None, mouths=None, looks=None, maya_pose="idle", dark=False, empty_chair=True, guest_face="slide"):
+def parlor(who=("maya", "teo", "ruth", "jun"), lit=None, guest=0.0, card=None, eyes=None, mouths=None, looks=None, maya_pose="idle", dark=False, empty_chair=True, guest_face="slide", pre=(), behind=()):
     """wide parlor at the table. who: seated people; guest: alpha of the Guest in the empty chair"""
     def f(t):
         n = lit_count(t) if lit is None else (lit(t) if callable(lit) else lit)
@@ -105,11 +123,13 @@ def parlor(who=("maya", "teo", "ruth", "jun"), lit=None, guest=0.0, card=None, e
         ga = guest(t) if callable(guest) else guest
         if ga > 0:
             hx, hy, sc = SEAT["empty"]; G_(hx, hy - 30, sc * 0.95, guest_face, ga)(lay, t, 0)
+        for p in behind: p(lay, t)
         for k in who:
             hx, hy, sc = SEAT[k]
             e = (eyes or {}).get(k, "half" if k == "ruth" else "open"); m = (mouths or {}).get(k, "closed")
             lk = (looks or {}).get(k, (0.4, 0) if k in ("maya", "teo") else (-0.4, 0) if k == "jun" else (0, 0.3))
             person(lay, LOOKS[k], hx, hy, sc, t, e, m, lk, "worried" if e == "wide" else "neutral", maya_pose if k == "maya" else "idle", k, ph=hash(k) % 7 * 0.37)
+        for p in pre: p(lay, t)
         X.put_actor(lay, TABLE, 0, TABLE_Y, 1.0, (1, 1, 0, 0), shadow=0.0)
         candles_draw(lay, t, n)
         return lay
@@ -138,11 +158,13 @@ def board(seq="MAYA", t0=None, t1=None, yes_at=None):
         return lay
     f.atm = "dust"; f.candle = True; return f
 
-def phone_footage(guest_a=0.0, who=("maya", "teo", "ruth", "jun"), only_two=False):
+PHONE_CROP = (820, 300, 1620, 1010)   # her phone was pointed at Ruth + the empty chair only (Teo/Jun's seats are out of frame)
+def phone_footage(guest_a=0.0, who=("ruth",), only_two=False):
     """the phone in Maya's hands playing back the séance footage"""
     def f(t):
         lay = PHONE.copy(); x0, y0, x1, y1 = SCREEN
         inner = parlor(who=("maya", "ruth") if only_two else who, lit=3, guest=guest_a, card="")(t)
+        if not only_two: a_, b_, c_, d_ = PHONE_CROP; inner = inner[b_:d_, a_:c_]     # the button camera (later) sees the whole table
         inner = cv2.resize(K.grade(cv2.resize(inner, (W, H)), (0.9, 0.86, 0.8)), (x1 - x0, y1 - y0))
         inner = (cv2.cvtColor(cv2.cvtColor(inner, cv2.COLOR_RGB2GRAY), cv2.COLOR_GRAY2RGB) * 0.4 + inner * 0.6).astype(np.uint8)
         cv2.circle(inner, (50, 50), 14, (230, 40, 40), -1, cv2.LINE_AA)
@@ -248,7 +270,7 @@ S(14, 0.5, static(STUDIO), (1950, 420, 800), (1950, 400, 650), tint=COLD)
 # --- act 2: the house, Ruth, the parlor
 S(15, 0, static(HOUSE, None), WIDE, (960, 680, 1700), tint=NIGHT)
 S(16, 0, static(HOUSE, None), (960, 680, 900), (960, 670, 700), tint=NIGHT)
-S(17, 0, static(DOOR), (1200, 700, 2400), (1150, 700, 2000), [P_(MAYA, 420, 700, 0.75, "open", "closed", (1, 0), ph=2.2)], NIGHT)
+S(17, 0, static(DOOR), (1200, 700, 2400), (1150, 700, 2000), [F_(MAYA, lambda u: lerp(150, 470, ease(min(1, u / 0.6))), 300, 0.46, "open", "closed", (1, 0), walk=WALK(0.9, 0.6), ph=2.2)], NIGHT)
 S(17, 0.55, static(DOOR), (420, 760, 900), (420, 760, 760), [P_(MAYA, 420, 700, 0.75, "down", "smile", (0, 1), ph=2.2)], NIGHT)
 S(18, 0, static(DOOR), (1200, 640, 1800), (1200, 620, 1500), tint=NIGHT, fx=[DARK(lambda u: 1 - 0.3 * ease(u))])
 S(19, 0, static(DOOR), (1200, 660, 1500), (1200, 640, 1200), [P_(RUTH, 1200, 640, 0.85, "half", "closed", (0, 0), who="ruth", ph=3.1)], WARM)
@@ -295,7 +317,7 @@ S(58, 0, board("MAYA", L(55), E(58)), (1200, 640, 2200), (900, 560, 1500), tint=
 S(59, 0, parlor(eyes={k: "wide" for k in ("maya", "teo", "jun")}, maya_pose="scared"), WIDE, (1200, 700, 2100), tint=WARM)
 S(60, 0, bg_close(), CLOSE(), (1200, 620, 950), [P_(RUTH, 1200, 640, 1.0, "open", "closed", (0, 0), "worried", ph=3.1)], WARM)
 S(61, 0, bg_close(), (1200, 640, 1000), (1200, 620, 820), [P_(RUTH, 1200, 640, 1.0, "open", "closed", (0, 0), "worried", who="ruth", ph=3.1)], WARM)
-S(62, 0, parlor(who=("teo", "ruth", "jun"), eyes={"teo": "wide", "jun": "wide"}), (700, 700, 1600), (600, 700, 1300), [P_(MAYA, lambda u: 250, lambda u: lerp(640, 520, ease(min(1, u * 3))), 0.55, "wide", "gasp", (0.5, 0), "worried", ph=2.2)], WARM, [SHK(10, 0.4)])
+S(62, 0, parlor(who=("teo", "ruth", "jun"), eyes={"teo": "wide", "jun": "wide"}, pre=[lambda lay, t: P_(MAYA, 250, lerp(640, 520, ease(min(1, max(0, (t - L(62) + 0.2) / 0.6)))), 0.55, "wide", "gasp", (0.5, 0), "worried", ph=2.2)(lay, t, 0)]), (700, 700, 1600), (600, 700, 1300), [], WARM, [SHK(10, 0.4)])
 S(63, 0, bg_close(), CLOSE(), (1200, 620, 1000), [P_(MAYA, 1200, 640, 1.0, "wide", "open", (0.4, 0), "worried", who="maya", ph=2.2)], WARM)
 S(64, 0, parlor(who=("teo", "ruth", "jun"), eyes={"teo": "wide"}, looks={"teo": (1, 0)}), (1000, 680, 1500), (1200, 680, 1300), tint=WARM)
 S(65, 0, bg_close(), CLOSE(), (1200, 640, 1000), [P_(MAYA, 1200, 640, 1.0, "down", "closed", (0, 1), "worried", pose="phone", ph=2.2)], WARM)
@@ -303,9 +325,9 @@ S(66, 0, phone_footage(), WIDE, (1200, 690, 2100), tint=COLD)
 S(67, 0, phone_footage(), (1200, 690, 2100), (1200, 690, 1900), tint=COLD)
 S(68, 0, phone_footage(), (900, 690, 1500), (1500, 690, 1500), tint=COLD)
 S(69, 0, phone_footage(guest_a=1.0), (1200, 690, 2100), (1450, 640, 1300), tint=COLD, fx=[FLASH(0.0, 120)], at=SC_PHONE[0])
-S(70, 0, phone_footage(guest_a=1.0), (1450, 620, 1100), (1450, 600, 900), tint=COLD)
-S(71, 0, phone_footage(guest_a=1.0), (1460, 560, 700), (1460, 560, 560), tint=COLD)
-S(72, 0, phone_footage(guest_a=1.0), (1300, 900, 900), (1250, 920, 760), tint=COLD)
+S(70, 0, phone_footage(guest_a=1.0), (1470, 600, 1100), (1470, 590, 900), tint=COLD)
+S(71, 0, phone_footage(guest_a=1.0), (1470, 580, 700), (1470, 580, 560), tint=COLD)
+S(72, 0, phone_footage(guest_a=1.0), (1250, 1000, 1000), (1200, 1020, 820), tint=COLD)
 S(73, 0, parlor(who=("teo", "ruth", "jun"), card=""), (1400, 640, 1200), (1400, 660, 1000), tint=WARM)
 S(74, 0, parlor(who=("teo", "ruth", "jun")), (1400, 860, 700), (1400, 860, 560), tint=WARM, fx=[DARK(lambda u: 0.75 + 0.25 * ease(u))])
 S(75, 0, bg_close(), CLOSE(), (1200, 620, 1000), [P_(RUTH, 1200, 640, 1.0, "open", "closed", (0, 0), "worried", who="ruth", ph=3.1)], WARM)
@@ -341,17 +363,17 @@ S(102, 0, bg_close(dark=True), (1200, 640, 950), (1200, 630, 800), [P_(JUN, 1200
 S(103, 0, bg_close(dark=True), (1200, 630, 850), (1200, 620, 700), [P_(JUN, 1200, 650, 0.9, "down", "closed", (0, 1), who="jun", ph=0.9, alpha=lambda u: 1 - 0.7 * ease(max(0, u - 0.5) * 2))], COLD, [FL(1100, 520, 600, 0.35)])
 S(104, 0, parlor(who=(), dark=True, guest=lambda t: 0.5), (1200, 760, 1300), (1200, 760, 1000), tint=COLD, fx=[DARK(lambda u: 1 - 0.8 * ease(u))])
 # --- the hallway + nursery
-S(105, 0, hallway(), (1200, 700, 2400), (1200, 700, 1800), tint=COLD, fx=[FL(lambda u, t: 960 + 500 * math.sin(t * 2.3), 520, 480, 0.18), SHK(6)])
+S(105, 0, hallway(), (1200, 700, 2400), (1200, 700, 1800), [F_(MAYA, 1200, lambda u: 900 - 2040 * lerp(0.2, 0.4, u), lambda u: lerp(0.2, 0.4, u), "wide", "open", (0, 0), "worried", walk=WALK(1.6), ph=2.2)], COLD, [FL(lambda u, t: 960 + 160 * math.sin(t * 2.3), lambda u, t: 560 + 120 * u, 640, 0.3), SHK(6)])
 S(106, 0, hallway(), (900, 640, 1700), (1500, 640, 1700), tint=COLD, fx=[FL(lambda u, t: 700 + 600 * u, 500, 480, 0.18)])
 S(107, 0, hallway(), (600, 400, 1100), (1500, 420, 1100), tint=COLD, fx=[FL(lambda u, t: 500 + 900 * u, 400, 420, 0.2)])
 S(108, 0, hallway(melted=True), (1050, 400, 900), (1050, 420, 700), tint=COLD, fx=[FL(960, 420, 420, 0.2)])
 S(109, 0, hallway(melted=True), (1500, 420, 800), (1940, 440, 700), tint=COLD, fx=[FL(960, 440, 420, 0.2)])
-S(110, 0, hallway(melted=True), WIDE, (1200, 640, 2000), tint=COLD, fx=[FL(1200, 520, 600, 0.15)])
+S(110, 0, hallway(melted=True), WIDE, (1200, 640, 2000), [F_(MAYA, 1300, 1300 - 2040 * 0.4, 0.4, "wide", "closed", (-1, -0.5), "worried", pose="flash", ph=2.2)], COLD, [FL(1200, 520, 600, 0.15)])
 S(111, 0, hallway(guest_a=0.35), (1200, 640, 1600), (1200, 600, 1100), tint=COLD, fx=[FL(1100, 520, 520, 0.12), SHK(2)])
-S(112, 0, hallway(), (1200, 1000, 1500), (1200, 760, 1500), tint=COLD, fx=[FL(lambda u, t: 960 + 300 * math.sin(t * 4), 600, 480, 0.15), SHK(7)])
+S(112, 0, hallway(), (1200, 760, 2000), (1200, 700, 1700), [F_(MAYA, lambda u: lerp(900, 1500, u), lambda u: 1320 - 2040 * 0.4, 0.4, "wide", "open", (1, 0), "worried", walk=WALK(2.2), ph=2.2)], COLD, [FL(lambda u, t: 700 + 500 * u, 600, 640, 0.3), SHK(7)])
 S(113, 0, bg_close(HALL, dark=True), CLOSE(), (1200, 630, 950), [P_(MAYA, 1200, 640, 1.0, "wide", "open", (0.6, -0.4), "worried", pose="flash", ph=2.2)], COLD, [FL(1400, 520, 560, 0.3)])
 S(114, 0, bg_close(HALL, dark=True), (1200, 640, 950), (1200, 630, 820), [P_(MAYA, 1200, 640, 1.0, "half", "closed", (0, -0.6), "worried", pose="flash", ph=2.2)], COLD, [FL(1400, 520, 560, 0.3)])
-S(115, 0, nursery(), (1200, 700, 2400), (1200, 700, 2100), tint=COLD)
+S(115, 0, nursery(), (1200, 700, 2400), (1200, 700, 2100), [F_(MAYA, lambda u: lerp(500, 900, ease(min(1, u / 0.7))), 1290 - 2040 * 0.42, 0.42, "wide", "closed", (0.6, 0), "worried", walk=WALK(0.8, 0.7), ph=2.2)], COLD)
 S(116, 0, nursery(), (800, 780, 1300), (800, 760, 1000), tint=COLD)
 S(116, 0.55, nursery(), (870, 900, 600), (900, 910, 480), tint=COLD)
 S(117, 0, nursery(), (1730, 560, 800), (1730, 580, 600), tint=WARM)
@@ -371,7 +393,7 @@ S(123, 0, big, WIDE, WIDE, tint=COLD, fx=[SHK(36, 1.2), FLASH(0.0, 210), CHROMA(
 S(124, 0, nursery(maya=P_(MAYA, 1300, 640, 0.9, "wide", "gasp", (-1, 0), "worried", pose="flash", ph=2.2)), (1300, 640, 1200), (1300, 630, 1050), tint=WARM, fx=[FL(1700, 380, 520, 0.3)])
 S(125, 0, nursery(candle=False, guest=G_(400, 380, 0.8, "slide", 1.0, lean=6)), (500, 520, 1300), (520, 520, 1150), tint=WARM, fx=[FL(1400, 500, 600, 0.25)])
 S(126, 0, nursery(candle=False, guest=G_(400, 380, 0.8, "slide", 1.0, lean=10, eyes=0.5)), (420, 420, 1000), (420, 420, 850), tint=WARM, fx=[FL(1300, 500, 620, 0.25)])
-S(127, 0, hallway(guest_a=0.8), (1200, 640, 1700), (1200, 620, 1300), [P_(MAYA, 1500, 760, 0.7, "wide", "closed", (-1, 0), "worried", pose="flash", ph=2.2)], WARM, [FL(1500, 520, 520, 0.2)])
+S(127, 0, hallway(guest_a=0.8), (1200, 680, 2200), (1250, 680, 1800), [F_(MAYA, 1450, lambda u: 1300 - 2040 * lerp(0.3, 0.42, u), lambda u: lerp(0.3, 0.42, u), "wide", "closed", (-1, 0), "worried", walk=WALK(0.7), pose="flash", ph=2.2)], WARM, [FL(1450, 560, 560, 0.2)])
 S(128, 0, parlor(who=("ruth",), dark=True, empty_chair=True, lit=0), WIDE, (1200, 700, 2000), tint=WARM, fx=[FL(400, 540, 600, 0.25)])
 S(129, 0, parlor(who=("ruth",), dark=True, lit=0), (1010, 600, 1100), (1010, 600, 900), tint=WARM, fx=[FL(900, 500, 640, 0.3)])
 S(130, 0, bg_close(dark=True), CLOSE(), (1200, 620, 950), [P_(RUTH, 1200, 640, 1.0, "half", "smile", (0, 0), "worried", who="ruth", ph=3.1)], WARM, [FL(800, 480, 640, 0.3)])
@@ -391,19 +413,43 @@ def ruth_card(lay, t, u):
 S(141, 0, parlor(who=(), dark=True, lit=0), (1010, 900, 700), (1010, 880, 560), [ruth_card], WARM, [FL(960, 540, 560, 0.3)])
 S(142, 0, bg_close(dark=True), CLOSE(), (1200, 630, 950), [P_(MAYA, 1200, 640, 1.0, "wide", "closed", (0, 0), "worried", pose="flash", ph=2.2)], WARM, [FL(1500, 560, 520, 0.35)])
 S(143, 0, bg_close(dark=True), (1200, 640, 950), (1200, 620, 820), [P_(RUTH, 1200, 640, 1.0, "half", "smile", (0.4, 0), "neutral", ph=3.1)], WARM, [FL(800, 480, 640, 0.3)])
-S(144, 0, parlor(who=("ruth",), dark=True, lit=0, empty_chair=False), (1300, 600, 1700), (1200, 560, 1500), [P_(MAYA, lambda u: lerp(1700, 1500, u), lambda u: lerp(640, 560, ease(u)), 0.75, "wide", "gasp", (-1, 0), "angry", pose="scared", ph=2.2)], WARM, [FL(1200, 540, 700, 0.28), SHK(14, 1.0)])
+CHAIR_SPR = A.chair_sprite(None)
+def CHAIR_UP(lay, t, u):
+    """the empty chair held over her head (seat-rail in her raised hands)"""
+    hx, hy, sc = lerp(1700, 1500, u), lerp(700, 640, ease(u)), 0.62
+    X.put_actor(lay, CHAIR_SPR, hx - 340 * 0.42, hy - 300 * sc - 760 * 0.42, 0.42, (1, 1, 0, -8 + 4 * math.sin(t * 6)), shadow=0.3)
+    P_(MAYA, hx, hy, sc, "wide", "gasp", (-1, 0), "angry", pose="lift", ph=2.2)  # (hands are drawn on top below)
+    return lay
+CHAIR_UP.person = True
+S(144, 0, parlor(who=("ruth",), dark=True, lit=0, empty_chair=False), (1300, 600, 1700), (1200, 560, 1500), [P_(MAYA, lambda u: lerp(1700, 1500, u), lambda u: lerp(700, 640, ease(u)), 0.62, "wide", "gasp", (-1, 0), "angry", pose="lift", ph=2.2), CHAIR_UP], WARM, [FL(1200, 540, 700, 0.28), SHK(14, 1.0)])
 S(145, 0, parlor(who=("ruth",), dark=True, lit=0, empty_chair=False), (770, 400, 900), (770, 420, 800), tint=WARM, fx=[SHK(16, 0.6), FLASH(0.05, 120), FL(900, 500, 640, 0.3)])
 S(146, 0, parlor(who=("ruth",), dark=True, lit=0, empty_chair=False, guest=lambda t: 1.0, guest_face="scream"), (1400, 520, 1400), (1400, 500, 1000), tint=WARM, fx=[SHK(22, 1.0), CHROMA(10), FL(1200, 500, 700, 0.3)], at=SC_SCREAM[0])
 S(147, 0, parlor(who=("ruth",), dark=True, lit=0, empty_chair=False, guest=lambda t: 1.0, guest_face="scream"), WIDE, (1300, 640, 2000), tint=WARM, fx=[SHK(6), FL(1200, 520, 700, 0.25)])
 S(148, 0, parlor(who=("ruth",), dark=True, lit=0, empty_chair=False, guest=lambda t: 1.0), (1010, 640, 1300), (1100, 620, 1100), tint=WARM, fx=[FL(1100, 520, 700, 0.25)])
 S(149, 0, bg_close(dark=True), CLOSE(), (1200, 620, 950), [P_(RUTH, 1200, 640, 1.0, "wide", "open", (0, 0), "worried", pose="scared", who="ruth", ph=3.1)], WARM, [FL(800, 480, 640, 0.3), SHK(4)])
-def embrace(lay, t, u):
-    G_(lerp(1400, 1100, ease(u)), 560, 0.62, "slide", 1.0, lean=lerp(0, -18, ease(u)))(lay, t, u); return lay
-S(150, 0, parlor(who=("ruth",), dark=True, lit=0, empty_chair=False, eyes={"ruth": "wide"}, mouths={"ruth": "gasp"}), (1150, 620, 1500), (1100, 600, 1200), [embrace], WARM, [FL(1200, 540, 600, 0.22)])
+T150 = (L(150) - 0.2, L(151) - 0.2)
+def _emb_u(t): return min(1.0, max(0.0, (t - T150[0]) / (T150[1] - T150[0])))
+EMB_SC = 0.62
+def _emb_geom(t):
+    """the Guest rises up right behind Ruth (head above-right of hers), then its forearms slide over her shoulders"""
+    u = _emb_u(t); e = ease(min(1, u / 0.3))
+    gx = lerp(1350, 1100, e); gy = lerp(520, 470, e)
+    r = round(ease(min(1, max(0, (u - 0.3) / 0.35))) * 10) / 10
+    return gx, gy + 4 * math.sin(t * 1.1), r
+def _emb_put(lay, spr, t):
+    gx, gy, r = _emb_geom(t); X.put_actor(lay, spr, gx - 500 * EMB_SC, gy - 330 * EMB_SC, EMB_SC, (1, 1, 0, 0), 1.0, shadow=0.3)
+def embrace_body(lay, t):
+    gx, gy, r = _emb_geom(t)
+    _emb_put(lay, A.guest("slide", 1.0, 0, "all", 1.0), t); A.wick_flames(lay, gx - 500 * EMB_SC, gy - 330 * EMB_SC, EMB_SC, t)
+    if gx < 1130: _emb_put(lay, A.guest("slide", 1.0, 0, "upper", 1.0), t)
+def embrace_arms(lay, t):
+    gx, gy, r = _emb_geom(t)
+    if gx < 1130: _emb_put(lay, A.guest("slide", 1.0, 0, "fore", r), t)
+S(150, 0, parlor(who=("ruth",), dark=True, lit=0, empty_chair=False, eyes={"ruth": "wide"}, mouths={"ruth": "gasp"}, behind=[embrace_body], pre=[embrace_arms]), (1150, 620, 1500), (1100, 600, 1200), [], WARM, [FL(1200, 540, 600, 0.22)])
 S(151, 0, parlor(who=(), dark=True, lit=0, empty_chair=False), (1100, 600, 1200), (1100, 600, 1100), tint=WARM, fx=[DARK(lambda u: max(0.0, 1 - u * 2.5))])
 # --- epilogue: morning
-S(152, 0, static(HOUSE_M, None), WIDE, (1100, 760, 1900), [P_(PRICE, 1500, 840, 0.36, "open", "closed", (-1, 0), ph=1.4), P_(MAYA, 960, 880, 0.34, "down", "closed", (0, 1), "worried", pose="flash", ph=2.2)], MORN, [DARK(lambda u: min(1, u * 2.5))])
-S(153, 0, static(DOOR), (1200, 640, 1800), (1200, 640, 1600), [P_(PRICE, 800, 640, 0.75, "open", "closed", (1, 0), ph=1.4), P_(MAYA, 1600, 660, 0.72, "down", "talk", (-1, 0.4), "worried", ph=2.2)], MORN)
+S(152, 0, static(HOUSE_M, None), WIDE, (1100, 760, 1900), [F_(PRICE, lambda u: lerp(1700, 1250, ease(min(1, u / 0.7))), 1290 - 2040 * 0.26, 0.26, "open", "closed", (-1, 0), walk=WALK(0.8, 0.7), ph=1.4), F_(MAYA, 980, 1290 - 2040 * 0.25, 0.25, "down", "closed", (0, 1), "worried", pose="flash", ph=2.2)], MORN, [DARK(lambda u: min(1, u * 2.5))])
+S(153, 0, static(DOOR), (1200, 640, 1800), (1200, 640, 1600), [F_(PRICE, 800, 1250 - 2040 * 0.42, 0.42, "open", "closed", (1, 0), ph=1.4), F_(MAYA, 1600, 1250 - 2040 * 0.42, 0.42, "down", "closed", (-1, 0.4), "worried", ph=2.2)], MORN)
 S(154, 0, bg_close(DOOR), CLOSE(), (1200, 630, 1000), [P_(PRICE, 1200, 640, 1.0, "half", "closed", (0.3, 0), "worried", ph=1.4)], MORN)
 S(155, 0, parlor(who=(), lit=0), WIDE, (1200, 700, 2000), tint=MORN, fx=[DARK(0.85)])
 S(156, 0, bg_close(DOOR), CLOSE(), (1200, 630, 950), [P_(MAYA, 1200, 640, 1.0, "wide", "closed", (0, 0), "worried", ph=2.2)], MORN)
@@ -414,7 +460,7 @@ S(160, 0, kitchen(), WIDE, (1500, 760, 1900), [P_(MAYA, 1180, 640, 0.7, "down", 
 S(161, 0, phone_footage(guest_a=0.0, only_two=True), WIDE, (1200, 690, 2000), tint=COLD)
 S(162, 0, phone_footage(guest_a=0.0, only_two=True), (900, 690, 1500), (1500, 690, 1500), tint=COLD)
 S(163, 0, phone_footage(guest_a=1.0, only_two=True), (1300, 690, 1600), (1450, 640, 1100), tint=COLD)
-S(164, 0, static(KITCHEN1, None), WIDE, (1300, 700, 2100), tint=COLD, fx=[DARK(lambda u: min(1, 0.3 + u * 2))])
+S(164, 0, static(KITCHEN1, None), WIDE, (1300, 700, 2100), [F_(MAYA, lambda u: lerp(700, 980, ease(min(1, u / 0.5))), 1320 - 2040 * 0.44, 0.44, "wide", "closed", (1, 0), "worried", walk=WALK(0.8, 0.5), ph=2.2)], COLD, [DARK(lambda u: min(1, 0.3 + u * 2))])
 S(165, 0, static(KITCHEN1, None), (1500, 800, 1500), (1500, 800, 1300), tint=COLD)
 S(166, 0, kitchen(two=True), (1500, 800, 1500), (1700, 800, 1400), tint=COLD, fx=[SHK(3, 0.3)])
 S(167, 0, kitchen(two=True), (2040, 800, 900), (2040, 900, 700), tint=COLD)
@@ -492,15 +538,15 @@ def audio():
     m.crackles(L(91), L(94), 8, 0.08)                                      # wax dripping
     m.creak(L(93) + 0.8, 1.6, 0.4)
     m.scare(L(104) + 0.5, "sub_drop", 0.6)
-    m.steps(L(105), L(112) + 2, 0.32, 0.42)
+    m.stair_steps(L(105), L(107), 0.34, 0.4); m.stair_steps(L(112), L(112) + 2.2, 0.24, 0.5)   # running boards, then the stairs two at a time
     m.scare(L(111) + 0.2, "chair_drag", 0.6)
     m.creak(L(119) + 0.2, 1.2, 0.35); m.heartbeat(L(119), SC_BIG[0], 0.55); m.whisper_tex(L(120), SC_BIG[0], 0.2)
     m.crackles(L(120), SC_BIG[0], 20, 0.06)
-    m.scare(SC_BIG[0], "wax_shriek", 0.75); m.boom(SC_BIG[0], 1.0); m.scare(SC_BIG[0] - 0.05, "breath_rush", 0.35)
-    m.steps(L(127), L(128) + 1, 0.6, 0.3)
+    m.scare(SC_BIG[0], "wax_groan", 0.85); m.scare(SC_BIG[0], "flame_whoomp", 0.7); m.scare(SC_BIG[0] - 0.05, "breath_rush", 0.3)
+    m.drip_steps(L(127) + 0.6, L(128) + 1, 0.95, 0.5); m.stair_steps(L(127), L(127) + 3.5, 0.7, 0.25)   # her backing steps + its dripping ones
     m.scare(L(141) + 0.2, "violin_stab", 0.35)
     m.thud(L(145), 1.0, 45); m.crackles(L(145), L(145) + 0.6, 10, 0.4); m.knock(L(145) + 0.1, 2, 0.08, 0.6)   # chair smashes the clock
-    m.scare(SC_SCREAM[0] + 0.1, "metal_scrape", 0.5); m.scare(SC_SCREAM[0], "wax_shriek", 0.55)
+    m.scare(SC_SCREAM[0], "steam_collapse", 0.75)
     m.add(m.bp(m.noise(), 2000, 8000) * m.env(L(147), L(149), 0.2, 0.4), 0.06)
     m.scare(E(151) - 0.4, "piano_cluster", 0.5)
     m.ding(L(152) + 1.0, 0.06)

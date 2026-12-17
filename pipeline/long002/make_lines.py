@@ -28,14 +28,14 @@ Not on her channel. Not in any interview. She filed it away. Research, she thoug
 The parlor was all dark wood and green wallpaper, heavy red curtains, and a grandfather clock that ticked too loudly. Everything smelled like candle smoke and old roses.|0.5
 Above the fireplace hung an old portrait of a young woman with Ruth's eyes.|0.6
 In the middle of the room stood a round table with a lace cloth, three candles, and a spirit board.|0.5
-And six chairs.|0.6
+And five chairs.|0.6
 Two other guests were already seated.|0.4
 Teo Ramirez was a big man, a gym owner with arms like tree trunks and the look of someone who hadn't slept in weeks. His little brother had drowned in August. They never found him.|0.6
 I just want to know he's okay. That's all. Then I'm done.|0.7|teo
 Jun Park was a thin grad student with nervous hands. He said this was his ninth séance at Hollow Street. He hadn't touched the coffee or the cookies. He didn't seem to notice they were there.|0.5
 You get used to it. Mostly.|0.7|jun
 Maya counted the chairs again. Ruth, Teo, Jun, herself. That made four.|0.5
-That's six chairs.|0.5|maya
+That's five chairs.|0.5|maya
 Ruth smiled.|0.3
 There's always one more chair than guests, dear. For whoever comes.|0.6|ruth
 And one chair had a little place card on it. A blank one.|0.6
@@ -68,8 +68,8 @@ Okay. Okay, that's good. Magnets, right? A magnet under the table?|0.6|maya
 Nobody answered. Teo was staring at the empty chair.|0.5
 Maya pulled out her phone to check the footage. If there was a magnet, the camera would have caught somebody's hand.|0.6
 She scrolled back to the moment the planchette began to move.|0.5
-The camera had a clear view of the whole table.|0.6
-Ruth. Teo. Jun. Her own hands, raised in the air.|0.6
+Her phone had been pointed across the table, straight at Ruth and the empty chair.|0.6
+Ruth's hands, raised in the air. Her own hands, at the very edge of the frame.|0.6
 And in the empty chair, there was someone sitting.|1.8
 It was tall, and it was the color of old candles. Its face hung loose, like wax that had been left too close to a flame.|0.6
 Where its eyes should have been, two tiny flames were burning.|0.6
@@ -159,10 +159,10 @@ Then she told Maya that thirteen Hollow Street had been empty for eleven years.|
 Ruth Halloran had died in that house. In the parlor. In her chair. Nobody had been inside since.|0.6
 And Teo Ramirez and Jun Park? Both of them were listed as missing persons. One from this past August. One from nine years ago.|1.0
 The police found the parlor exactly as Maya described it. The lace. The board. The candles, burned down to nothing.|0.6
-Six chairs, all neatly pushed in. Not one of them broken. The grandfather clock was ticking.|1.0
+Five chairs, all neatly pushed in. Not one of them broken. The grandfather clock was ticking.|1.0
 Maya never posted the footage. Her sponsor dropped her the following week. She didn't care. She had stopped caring about a lot of things.|0.5
-She watched it only once, alone, at her kitchen table, with every light in her apartment turned on.|0.6
-In the video, there were only two people at the séance table. Maya and an old woman with long white hair.|0.6
+Later, she watched the other recording. The one from the button on her sweater. Only once, alone, at her kitchen table, with every light in her apartment turned on.|0.6
+The button camera had seen the whole table. And there were only two people sitting at it. Maya, and an old woman with long white hair.|0.6
 Teo and Jun were not in it at all.|0.6
 But the chair across from her was never empty. Not for a single frame.|1.0
 That night, Maya came home late from the police station, turned on the kitchen light, and stopped in the doorway.|0.6

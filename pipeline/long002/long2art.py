@@ -11,6 +11,11 @@ FB = K.FONT_SB
 HAND = "/usr/share/fonts/truetype/google-fonts/ofl/comicrelief/ComicRelief-Regular.ttf"
 
 # ---------------------------------------------------------------- cast (inclusive: skin tones, builds, ages)
+YOUNG_RUTH = R.Look(female=True, skin=ST["porcelain"], hair=HC["brown"], hair_style="bob", top=(50, 40, 50), top_style="sweater", age=24, build="average", lips=(160, 90, 96))
+SOLDIER = R.Look(female=False, skin=ST["fair"], hair=HC["dark_brown"], hair_style="short", cap=(70, 76, 52), top=(80, 86, 60), top_style="jacket", top2=(150, 150, 130), mustache=(60, 46, 36), build="athletic")
+GIRL = R.Look(female=True, skin=ST["fair"], hair=HC["auburn"], hair_style="bob", top=(200, 196, 180), top_style="sweater", build="slim", lips=(186, 110, 110))
+OLD_MAN = R.Look(female=False, skin=ST["fair"], hair=(200, 200, 196), hair_style="short", top=(60, 56, 52), top_style="jacket", top2=(210, 206, 196), mustache=(210, 210, 206), age=78, build="average")
+ANCESTOR = R.Look(female=False, skin=ST["porcelain"], hair=(50, 40, 34), hair_style="short", top=(30, 28, 30), top_style="jacket", top2=(220, 216, 206), mustache=(50, 40, 34), age=60, build="average")
 LENA = R.Look(female=True, skin=ST["fair"], hair=HC["auburn"], hair_style="long", top=(48, 82, 74), top_style="sweater", build="curvy", lips=(170, 90, 96), hip_k=1.05)
 MAYA = R.Look(female=True, skin=ST["deep_brown"], hair=HC["black"], hair_style="long", top=(70, 60, 92), top_style="sweater", lips=(132, 62, 70), build="curvy", iris=(70, 46, 30))
 RUTH = R.Look(female=True, skin=ST["porcelain"], hair=HC["white"], hair_style="long", top=(40, 34, 40), top_style="coat", top2=(120, 30, 40), age=74, build="heavy", lips=(150, 90, 96), tired=True, iris=(120, 140, 150))
@@ -36,10 +41,12 @@ def candle(c, x, y, h=130, lit=True):
 
 # ---------------------------------------------------------------- the Guest (new creature: living candle wax)
 WAX, WAXS, WAXD = (226, 214, 180), (190, 176, 140), (150, 136, 104)
-@functools.lru_cache(maxsize=12)
-def guest(face="slide", eyes=1.0, lean=0):
+@functools.lru_cache(maxsize=40)
+def guest(face="slide", eyes=1.0, lean=0, part="all", reach=0.0):
     """face: slide (melting, no fixed features) | maya (briefly wearing Maya's face) | scream ; 1000 x 1600, head center (500, 330)"""
     c = Canvas(1000, 1600)
+    if part in ("upper", "fore"):   # the hug: upper arms (behind her) / forearms + hands (over her shoulders, in front)
+        _hug(c, reach, part); return c.done()
     # tablecloth shawl (stained lace) + wax body
     body = [(380, 470), (300, 620), (280, 1000), (240, 1600), (760, 1600), (720, 1000), (700, 620), (620, 470)]
     c.shape(body, WAX, 2.4)
@@ -51,7 +58,7 @@ def guest(face="slide", eyes=1.0, lean=0):
     c.shape(shawl, (200, 190, 170), 2.2)
     for k in range(14): c.ell((300 + k * 30, 640 + (k % 2) * 20, 314 + k * 30, 654 + (k % 2) * 20), (170, 160, 140))
     for (x, y) in ((380, 560), (600, 600), (470, 690)): c.ell((x - 30, y - 18, x + 30, y + 18), (150, 120, 90))   # old wax stains
-    for s in (-1, 1):  # long dripping arms + fingers
+    for s in ((-1, 1) if reach <= 0 else ()):  # long dripping arms + fingers (hanging); when reaching they are drawn by _reach_arms
         c.shape([(500 + s * 170, 520), (500 + s * 240, 700), (500 + s * 270, 1120), (500 + s * 230, 1130), (500 + s * 200, 720)], WAX, 2.2)
         for f in range(4):
             x0 = 500 + s * (228 + f * 12); c.shape([(x0 - 7, 1120), (x0 + 7, 1120), (x0 + 5 + s * f * 4, 1290 + f * 10), (x0 + s * f * 4, 1310 + f * 10), (x0 - 5 + s * f * 4, 1290 + f * 10)], WAX, 1.2)
@@ -71,7 +78,7 @@ def guest(face="slide", eyes=1.0, lean=0):
         for x in (456, 544):  # hollow eye pits
             c.shape([(x - 30, 310), (x + 30, 310), (x + 26, 372 + sag), (x, 392 + sag), (x - 26, 372 + sag)], (30, 22, 18), 1.8)
         c.shape([(470, 430), (530, 430), (540, 470 + sag * 3), (500, 500 + sag * 3), (460, 470 + sag * 3)], (40, 26, 22), 1.6)   # sagging mouth
-        for x in (440, 520, 580): c.shape([(x - 6, 380 + sag), (x + 6, 380 + sag), (x + 4, 470 + sag), (x, 480 + sag), (x - 4, 470 + sag)], WAXS, 1.0)   # face drips
+        # (face drips are drawn live by wick_flames(): they run, swell and fall)
     rgb, m = c.done()
     if face != "maya" and eyes > 0:  # flame eyes (additive glow)
         for x in (456, 544):
@@ -79,8 +86,88 @@ def guest(face="slide", eyes=1.0, lean=0):
             cv2.ellipse(rgb, (x, 356), (4, 8), 0, 0, 360, (255, 250, 220), -1, cv2.LINE_AA)
     return rgb, m
 
-def wick_flames(lay, x0, y0, sc, t):
+def _limb(c, pts, widths, col=None, lw=2.4):
+    """a smooth tapered limb through pts (sprite coords) with given widths at each point"""
+    import math as _m
+    col = col or WAX
+    L_, R_ = [], []
+    for i, (p, w) in enumerate(zip(pts, widths)):
+        q = pts[min(i + 1, len(pts) - 1)]; o = pts[max(i - 1, 0)]
+        dx, dy = q[0] - o[0], q[1] - o[1]; n = _m.hypot(dx, dy) or 1
+        L_.append((p[0] - dy / n * w / 2, p[1] + dx / n * w / 2)); R_.append((p[0] + dy / n * w / 2, p[1] - dx / n * w / 2))
+    c.shape(L_ + R_[::-1], col, lw)
+    return L_, R_
+
+def _wax_hand(c, wrist, ang, k=1.0):
+    """a long, bony wax hand: palm, four jointed fingers curling down, a thumb, drips off the fingertips. ang = direction (deg) the hand points"""
+    import math as _m
+    a = _m.radians(ang); ux, uy = _m.cos(a), _m.sin(a); px, py = -uy, ux
+    P = lambda u, v: (wrist[0] + ux * u * k + px * v * k, wrist[1] + uy * u * k + py * v * k)
+    c.shape([P(-6, -26), P(46, -34), P(66, -8), P(66, 22), P(44, 34), P(-6, 26)], WAX, 2.2)                      # palm
+    for f, (v, ln) in enumerate(((-26, 70), (-9, 82), (8, 78), (24, 62))):                                          # fingers: two segments, curling
+        bend = _m.radians(22 + f * 4)
+        base = P(60, v * 0.9); mid = P(60 + ln * 0.55, v * 1.15)
+        ca, sa = _m.cos(bend), _m.sin(bend)
+        du, dv = ln * 0.5 * ca, ln * 0.5 * sa
+        tip = (mid[0] + (ux * du + px * dv) * k, mid[1] + (uy * du + py * dv) * k)
+        _limb(c, [base, mid, tip], (15 * k, 12 * k, 7 * k), WAX, 1.6)
+        c.stroke([mid, (mid[0] + px * 4, mid[1] + py * 4)], 1, WAXD)                                                # knuckle crease
+        c.shape([(tip[0] - 3, tip[1]), (tip[0] + 3, tip[1]), (tip[0] + 2, tip[1] + 18 + 6 * f), (tip[0], tip[1] + 22 + 6 * f), (tip[0] - 2, tip[1] + 18 + 6 * f)], WAXS, 0.8)   # drip
+    tb = P(14, -28); tm = P(40, -52); tt = P(60, -56)
+    _limb(c, [tb, tm, tt], (16 * k, 12 * k, 7 * k), WAX, 1.6)                                                       # thumb
+
+# the hug from behind (owner: arms must go OVER her shoulders, not through her). Sprite coords, final pose with the
+# Guest standing right behind Ruth: Ruth's shoulders at (210, 765) and (495, 770), her chest centre (355, 910).
+HUG_SH = ((210, 765), (495, 772)); HUG_HAND = ((420, 905), (285, 935))
+def _hug(c, r, part):
+    """part 'upper': upper arms behind her (guest shoulders -> over her shoulders); part 'fore': forearms + hands in front,
+    sliding forward over her shoulders onto her chest as r goes 0 -> 1"""
+    if part == "upper":
+        _limb(c, [(330, 520), (250, 640), HUG_SH[0]], (66, 56, 50))
+        _limb(c, [(670, 520), (590, 650), HUG_SH[1]], (66, 56, 50))
+        return
+    for i, s in enumerate(HUG_SH):
+        h = HUG_HAND[i]; hx, hy = s[0] + (h[0] - s[0]) * r, s[1] + (h[1] - s[1]) * r
+        c.ell((s[0] - 30, s[1] - 30, s[0] + 30, s[1] + 30), WAX, 2.2)                     # elbow hooked over the shoulder
+        if r > 0.05:
+            import math as _m
+            _limb(c, [s, ((s[0] + hx) / 2, (s[1] + hy) / 2 - 6), (hx, hy)], (52, 46, 38))
+            c.ell((s[0] - 27, s[1] - 27, s[0] + 27, s[1] + 27), WAX, 0)
+            c.stroke([((s[0] + hx) / 2, (s[1] + hy) / 2 + 14), (hx, hy + 12)], 3, WAXS)
+            ang = _m.degrees(_m.atan2(hy - s[1], hx - s[0]))
+            _wax_hand(c, (hx, hy), ang + (25 if i == 0 else -25), 0.95)
+
+FACE_DRIPS = ((444, 386, 100, 30, 0.0), (548, 386, 135, 34, 0.45), (472, 474, 85, 28, 0.7), (524, 478, 110, 26, 0.2), (566, 250, 150, 24, 0.85))
+def face_drips(lay, x0, y0, sc, t, sag=0):
+    """live wax running down the Guest's face: each drip is wide where it leaves the surface, tapers, swells into a glossy
+    bead at the tip, then lets a drop fall. No outline across the top, so it melts out of the face instead of sitting on it."""
+    out, fill, shade, hi = (120, 104, 76), (232, 220, 188), (196, 182, 146), (255, 250, 236)
+    for (x, y, mx, w0, off) in FACE_DRIPS:
+        y = y + (sag if y < 450 else sag * 3)
+        cyc = (t * 0.3 + off) % 1.0; g = min(1, cyc / 0.8); ln = mx * (0.3 + 0.7 * g)
+        wob = lambda k: 4 * math.sin(k * 1.3 + off * 7)
+        L_, R_ = [], []
+        for k in range(9):
+            f = k / 8; yy = y + ln * f; ww = w0 * (1 - f) ** 1.6 * 0.5 + 4
+            L_.append((x + wob(f * 4) - ww, yy)); R_.append((x + wob(f * 4) + ww, yy))
+        bead = 7 + 6 * g; tip = (x + wob(4), y + ln + bead * 0.6)
+        W = lambda p: (int(x0 + p[0] * sc), int(y0 + p[1] * sc))
+        poly = np.array([W(p) for p in L_ + R_[::-1]], np.int32)
+        sh = np.array([W((p[0] - (p[0] - q[0]) * 0.45, p[1])) for p, q in zip(R_, L_)] + [W(p) for p in R_[::-1]], np.int32)
+        lw = max(1, int(2 * sc))
+        cv2.fillPoly(lay, [poly], fill, cv2.LINE_AA); cv2.fillPoly(lay, [sh], shade, cv2.LINE_AA)
+        cv2.circle(lay, W(tip), max(2, int(bead * sc)) + lw, out, -1, cv2.LINE_AA); cv2.circle(lay, W(tip), max(2, int(bead * sc)), fill, -1, cv2.LINE_AA)
+        cv2.polylines(lay, [np.array([W(p) for p in L_[2:]], np.int32)], False, out, lw, cv2.LINE_AA)
+        cv2.polylines(lay, [np.array([W(p) for p in R_[2:]], np.int32)], False, out, lw, cv2.LINE_AA)
+        cv2.circle(lay, W((tip[0] - bead * 0.35, tip[1] - bead * 0.35)), max(1, int(bead * 0.3 * sc)), hi, -1, cv2.LINE_AA)   # gloss
+        if cyc > 0.8:   # the bead lets go and falls
+            fy = tip[1] + bead + (cyc - 0.8) / 0.2 * 180
+            cv2.ellipse(lay, W((tip[0], fy)), (max(2, int(5 * sc)), max(3, int(8 * sc))), 0, 0, 360, fill, -1, cv2.LINE_AA)
+    return lay
+
+def wick_flames(lay, x0, y0, sc, t, face="slide"):
     """little burning wicks on the Guest's head (call after pasting the sprite at top-left x0,y0 with scale sc)"""
+    face_drips(lay, x0, y0, sc, t, 30 if face == "scream" else 0)
     for k in range(7):
         if k % 2: continue
         x = x0 + (430 + k * 24 + (k - 3) * 3) * sc; y = y0 + (116 - abs(k - 3) * 6) * sc; fl = 1 + 0.25 * math.sin(t * 17 + k)
@@ -209,16 +296,47 @@ def build_door():
     _txt(c, (1200, 160), "13", 54, (190, 170, 120))
     rgb, _ = c.done(); return glow(rgb, [(1200, 400)], (50, 34, 14), (360, 260))
 
-def portrait_head(rgb, look, box, bg=(70, 76, 70)):
-    """paste a real realtoon head-and-shoulders into a picture frame (no blob faces)"""
+def portrait_head(rgb, look, box, bg=(70, 76, 70), eyes="open", mouth="closed", sepia=0.0, oval=False, extra=None):
+    """paste a real realtoon head-and-shoulders into a picture frame (no blob faces). sepia 0..1 = old photograph"""
     x0, y0, x1, y1 = box
-    spr, m = R.person(look, "idle", "open", "closed", (0, 0), "neutral")
+    spr, m = R.person(look, "idle", eyes, mouth, (0, 0), "neutral")
     cy0 = 150; cy1 = cy0 + int(440 * (y1 - y0) / (x1 - x0))
     crop = spr[cy0:cy1, 280:720].astype(np.float32); mk = m[cy0:cy1, 280:720][..., None]
     crop = cv2.resize(crop, (x1 - x0, y1 - y0), interpolation=cv2.INTER_AREA); mk = cv2.resize(mk, (x1 - x0, y1 - y0), interpolation=cv2.INTER_AREA)[..., None]
     base = np.zeros_like(crop) + np.array(bg, np.float32)
     gy = np.linspace(1.0, 0.7, y1 - y0)[:, None, None]
     out = (crop * mk + base * gy * (1 - mk)) * np.array([1.0, 0.95, 0.85])        # old varnish tint
+    if extra is not None: out = extra(out)
+    if sepia:
+        g = out.mean(axis=2, keepdims=True); sp = g * np.array([1.08, 0.94, 0.74])
+        out = out * (1 - sepia) + sp * sepia
+    if oval:
+        h, w = out.shape[:2]; yy, xx = np.mgrid[0:h, 0:w]
+        om = (((xx - w / 2) / (w / 2)) ** 2 + ((yy - h / 2) / (h / 2)) ** 2 <= 1.0)[..., None]
+        out = np.where(om, out, rgb[y0:y1, x0:x1].astype(np.float32))
+    rgb[y0:y1, x0:x1] = np.clip(out, 0, 255).astype(np.uint8)
+    return rgb
+
+def melt_region(rgb, box, seed=0, amount=1.0):
+    """the picture inside box slides down the glass in pale wax drips"""
+    x0, y0, x1, y1 = box; reg = rgb[y0:y1, x0:x1].astype(np.float32); h, w = reg.shape[:2]
+    r = np.random.default_rng(seed)
+    col = np.convolve(r.random(w + 40), np.ones(40) / 40, "same")[20:20 + w]               # smooth per-column drip length
+    col = (col - col.min()) / (np.ptp(col) + 1e-6)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    k = np.clip((yy / h - 0.15) / 0.85, 0, 1) ** 1.3
+    d = amount * h * 0.32 * k * (0.35 + 0.65 * col[None, :])
+    src_y = np.clip(yy - d, 0, h - 1).astype(np.float32)
+    out = cv2.remap(np.ascontiguousarray(reg), np.ascontiguousarray(xx.astype(np.float32)), np.ascontiguousarray(src_y), cv2.INTER_LINEAR)
+    wax = np.array([226, 214, 190], np.float32)
+    streak = np.clip(d / (h * 0.32 * amount + 1e-6), 0, 1)[..., None] * 0.35
+    out = out * (1 - streak) + wax * streak
+    drip = out.copy()
+    for _ in range(6):                                                                     # pale drips running down from the face
+        cx = int(r.integers(int(w * 0.25), int(w * 0.75))); top = int(h * r.uniform(0.42, 0.6)); bot = min(h - 6, top + int(h * r.uniform(0.15, 0.35))); wd = int(r.integers(3, 6))
+        cv2.line(drip, (cx, top), (cx, bot), tuple(float(v) for v in wax), wd, cv2.LINE_AA); cv2.circle(drip, (cx, bot), wd + 2, tuple(float(v) for v in wax), -1, cv2.LINE_AA)
+    out = out * 0.35 + drip * 0.65
+    out = cv2.GaussianBlur(out, (0, 0), 0.8)
     rgb[y0:y1, x0:x1] = np.clip(out, 0, 255).astype(np.uint8)
     return rgb
 
@@ -236,7 +354,6 @@ def build_parlor(dark=False):
     c.shape([(1080, 60), (1320, 60), (1320, 360), (1080, 360)], (110, 84, 50), 2.6, smooth=False); c.shape([(1104, 84), (1296, 84), (1296, 336), (1104, 336)], (70, 76, 70), 1.4, smooth=False)
     # old oval portrait (left)
     c.ell((260, 140, 560, 520), (96, 72, 40), 2.6); c.ell((286, 168, 534, 492), (60, 54, 50), 1.6)
-    c.shape([(330, 492), (360, 380), (410, 350), (460, 380), (490, 492)], (40, 34, 40), 1.4); c.ell((372, 236, 448, 336), (190, 172, 150), 1.4)
     # heavy curtains with tassels + window
     c.shape([(1810, 80), (2070, 80), (2070, 860), (1810, 860)], (18, 22, 36), 2, smooth=False)
     for x0 in (1700, 2180):
@@ -248,7 +365,7 @@ def build_parlor(dark=False):
     c.stroke([(770, 276), (770, 240)], 2.4); c.stroke([(770, 276), (796, 290)], 2.0)
     c.shape([(740, 420), (800, 420), (800, 860), (740, 860)], (40, 24, 18), 1.4, smooth=False); c.stroke([(770, 430), (770, 760)], 2, (190, 160, 90)); c.ell((752, 750, 788, 786), (200, 170, 90), 1.4)
     c.stroke([(1200, 0), (1200, 40)], 3)
-    rgb, _ = c.done(); rgb = portrait_head(rgb, LENA, (1104, 84, 1296, 336))
+    rgb, _ = c.done(); rgb = portrait_head(rgb, LENA, (1104, 84, 1296, 336)); rgb = portrait_head(rgb, ANCESTOR, (288, 170, 532, 490), (74, 66, 58), "half", sepia=0.6, oval=True)
     if dark: rgb = (rgb * 0.32).astype(np.uint8)
     return rgb
 
@@ -315,28 +432,30 @@ def build_hallway(melted=False):
     c.shape([(500, 1000), (1900, 1000), (2200, SH), (200, SH)], (110, 34, 40), 2, smooth=False)                       # runner carpet
     for x in range(260, 2140, 120): c.stroke([(x, 1020), (x + 40, 1340)], 1, (90, 26, 30))
     c.shape([(0, 840), (SW, 840), (SW, 866), (0, 866)], (90, 64, 46), 1.6, smooth=False)
-    faces = [("young woman", (210, 190, 170), (40, 34, 30)), ("soldier", (200, 176, 150), (60, 70, 50)), ("girl on a swing", (220, 200, 186), (120, 80, 50)),
-             ("pregnant woman", (214, 192, 172), (120, 54, 36)), ("old man", (200, 180, 166), (150, 150, 150))]
-    for i, (_, sk, hr) in enumerate(faces):
+    FR = []
+    for i in range(5):
         x0 = 160 + i * 440; y0 = 180 + (i % 2) * 60
         c.shape([(x0, y0), (x0 + 300, y0), (x0 + 300, y0 + 400), (x0, y0 + 400)], (100, 76, 46), 2.6, smooth=False)
         c.shape([(x0 + 24, y0 + 24), (x0 + 276, y0 + 24), (x0 + 276, y0 + 376), (x0 + 24, y0 + 376)], (180, 164, 132), 1.4, smooth=False)
-        c.shape([(x0 + 70, y0 + 376), (x0 + 90, y0 + 280), (x0 + 150, y0 + 260), (x0 + 210, y0 + 280), (x0 + 230, y0 + 376)], sh(hr, 0.8), 1.2)
-        fx, fy = x0 + 150, y0 + 170
-        if melted:  # the faces slide down the glass
-            c.shape([(fx - 50, fy - 60), (fx + 50, fy - 60), (fx + 60, fy + 40), (fx + 40, fy + 150), (fx + 10, fy + 190), (fx - 20, fy + 140), (fx - 50, fy + 170), (fx - 60, fy + 40)], sk, 1.4)
-            for x in (fx - 22, fx + 22): c.shape([(x - 10, fy), (x + 10, fy), (x + 8, fy + 50), (x, fy + 60), (x - 8, fy + 50)], (30, 24, 22), 1.0)
-            for x in (fx - 40, fx + 30): c.stroke([(x, fy + 80), (x + 4, fy + 200)], 6, sk)
-        else:
-            c.ell((fx - 50, fy - 60, fx + 50, fy + 70), sk, 1.4)
-            for x in (fx - 20, fx + 20): c.ell((x - 6, fy - 8, x + 6, fy + 2), (40, 30, 30))
-            c.stroke([(fx - 14, fy + 36), (fx + 14, fy + 36)], 1.6)
-        c.shape([(fx - 56, fy - 70), (fx + 56, fy - 70), (fx + 50, fy - 30), (fx - 50, fy - 30)], hr, 1.2)
+        FR.append((x0 + 26, y0 + 26, x0 + 274, y0 + 374))
     # side table with a vase of dead flowers
     c.shape([(2000, 760), (2300, 760), (2300, 790), (2000, 790)], (90, 62, 44), 2, smooth=False); c.stroke([(2030, 790), (2030, 1000)], 8, (90, 62, 44)); c.stroke([(2270, 790), (2270, 1000)], 8, (90, 62, 44))
     c.shape([(2120, 640), (2180, 640), (2190, 760), (2110, 760)], (70, 90, 100), 1.6)
     for k in range(5): c.stroke([(2150, 640), (2100 + k * 25, 560 - (k % 2) * 30)], 2, (90, 80, 50))
-    rgb, _ = c.done(); return rgb
+    rgb, _ = c.done()
+    def swing(o):   # a girl on a swing: ropes either side + a tree branch line
+        h, w = o.shape[:2]
+        for x in (int(w * 0.12), int(w * 0.88)): cv2.line(o, (x, 0), (x, h), (70, 56, 40), 4, cv2.LINE_AA)
+        return o
+    def porch(o):   # porch railing behind her, bright sky (squinting into the sun)
+        h, w = o.shape[:2]; o[: int(h * 0.45)] = o[: int(h * 0.45)] * 0.5 + np.array([230, 226, 210]) * 0.5
+        return o
+    pics = [(YOUNG_RUTH, "open", "smile", (120, 120, 110), None), (SOLDIER, "open", "closed", (110, 112, 100), None), (GIRL, "open", "smile", (150, 170, 150), swing),
+            (LENA, "half", "closed", (170, 160, 140), porch), (OLD_MAN, "half", "closed", (100, 96, 90), None)]
+    for i, (lk, e, mo, bg, ex) in enumerate(pics):
+        portrait_head(rgb, lk, FR[i], bg, e, mo, sepia=0.85, extra=ex)
+        if melted: melt_region(rgb, FR[i], seed=i + 3)
+    return rgb
 
 def build_nursery():
     c = Canvas(SW, SH)
@@ -378,17 +497,36 @@ def build_kitchen(two_chairs=False, letters=""):
     # small round table
     c.ell((1250, 900, 1850, 1000), (150, 120, 90), 2.4); c.stroke([(1550, 1000), (1550, 1300)], 12, (110, 86, 64)); c.ell((1440, 1280, 1660, 1320), (110, 86, 64), 1.6)
     c.ell((1380, 930, 1440, 950), (236, 232, 222), 1.2)                                                               # a mug
-    # her own modern chair
-    c.shape([(1080, 700), (1260, 700), (1250, 1000), (1090, 1000)], (60, 110, 140), 2.2, smooth=False)
-    for x in (1100, 1240): c.stroke([(x, 1000), (x, 1260)], 6, (40, 40, 44))
-    if two_chairs:  # the old carved chair from Hollow Street
-        c.shape([(1880, 560), (2200, 560), (2180, 980), (1900, 980)], (80, 30, 34), 3)
+    # her own chair: a plain light-wood kitchen chair (spindle back, seat with thickness, four legs + stretchers)
+    W1, W1d = (178, 140, 98), (140, 106, 72)
+    for x in (1096, 1234): c.shape([(x - 7, 1000), (x + 7, 1000), (x + 6, 1250), (x - 6, 1250)], W1d, 1.6, smooth=False)            # back legs (behind)
+    c.shape([(1084, 640), (1256, 640), (1250, 960), (1090, 960)], None, 0, smooth=False)
+    for x in (1092, 1248): c.shape([(x - 9, 650), (x + 9, 650), (x + 9, 970), (x - 9, 970)], W1, 1.8, smooth=False)                  # back posts
+    c.shape([(1078, 636), (1262, 636), (1262, 690), (1078, 690)], W1, 2.0, smooth=False)                                           # top rail
+    c.stroke([(1086, 650), (1254, 650)], 2, sh(W1, 1.15), smooth=False)
+    for x in (1130, 1170, 1210): c.shape([(x - 6, 690), (x + 6, 690), (x + 5, 950), (x - 5, 950)], W1, 1.2, smooth=False)            # spindles
+    c.shape([(1060, 950), (1280, 950), (1300, 1000), (1040, 1000)], W1, 2.0, smooth=False)                                         # seat
+    c.shape([(1040, 1000), (1300, 1000), (1300, 1020), (1040, 1020)], W1d, 1.6, smooth=False)                                      # seat edge
+    for x in (1056, 1284): c.shape([(x - 9, 1020), (x + 9, 1020), (x + 7, 1300), (x - 7, 1300)], W1, 1.8, smooth=False)            # front legs
+    c.stroke([(1060, 1180), (1280, 1180)], 6, W1d, smooth=False)                                                                     # stretcher
+    c.shape([(1020, 1296), (1320, 1296), (1310, 1312), (1030, 1312)], (150, 144, 132), 0, smooth=False)                             # floor shadow
+    if two_chairs:  # the heavy carved séance chair from Hollow Street: tufted velvet back in a carved dark frame, turned legs
+        WD, WDd, VEL, VELd = (74, 46, 30), (52, 32, 22), (96, 30, 36), (66, 20, 26)
+        for x in (1906, 2174): c.shape([(x - 10, 1040), (x + 10, 1040), (x + 8, 1250), (x - 8, 1250)], WDd, 1.6, smooth=False)        # back legs
+        c.shape([(1890, 600), (1940, 520), (2040, 494), (2140, 520), (2190, 600), (2196, 1000), (1884, 1000)], WD, 3)                  # carved frame
+        c.shape([(2010, 500), (2040, 470), (2070, 500), (2040, 512)], WD, 2)                                                           # crest
+        c.shape([(1914, 610), (1956, 548), (2040, 528), (2124, 548), (2166, 610), (2170, 990), (1910, 990)], VEL, 2)                  # velvet panel
         for k in range(3):
-            for j in range(3): c.ell((1940 + j * 90, 620 + k * 110, 1956 + j * 90, 636 + k * 110), (60, 20, 24), 1)
-        c.shape([(1860, 980), (2220, 980), (2220, 1040), (1860, 1040)], (70, 44, 30), 3, smooth=False)
-        for x in (1880, 2200): c.stroke([(x, 1040), (x, 1300)], 12, (60, 38, 26))
-        c.shape([(1950, 1000), (2130, 1000), (2130, 1080), (1950, 1080)], (236, 230, 214), 2, smooth=False)
-        if letters: c.d.text((2040 * SS, 1040 * SS), letters, font=ImageFont.truetype(HAND, 40 * SS), fill=(40, 30, 30, 255), anchor="mm")
+            for j in range(3):
+                bx, by = 1972 + j * 68, 640 + k * 110; c.ell((bx - 8, by - 8, bx + 8, by + 8), VELd, 1)
+                if j < 2: c.stroke([(bx + 8, by + 4), (bx + 60, by + 4)], 1, VELd)
+        c.shape([(1856, 990), (2224, 990), (2250, 1046), (1830, 1046)], VEL, 2.4)                                                      # cushion
+        c.shape([(1830, 1046), (2250, 1046), (2250, 1072), (1830, 1072)], WD, 2, smooth=False)                                         # seat rail
+        for x in (1850, 2230):                                                                                                         # turned front legs
+            c.shape([(x - 12, 1072), (x + 12, 1072), (x + 18, 1110), (x + 10, 1140), (x + 14, 1200), (x + 8, 1300), (x - 8, 1300), (x - 14, 1200), (x - 10, 1140), (x - 18, 1110)], WD, 2)
+        c.shape([(1800, 1296), (2280, 1296), (2270, 1314), (1810, 1314)], (150, 144, 132), 0, smooth=False)
+        c.shape([(1950, 990), (2130, 990), (2130, 1066), (1950, 1066)], (236, 230, 214), 2, smooth=False)                             # place card on the cushion
+        if letters: c.d.text((2040 * SS, 1030 * SS), letters, font=ImageFont.truetype(HAND, 40 * SS), fill=(40, 30, 30, 255), anchor="mm")
     c.shape([(1100, 0), (1300, 0), (1280, 60), (1120, 60)], (230, 230, 220), 1.6, smooth=False)                        # ceiling light
     rgb, _ = c.done(); return glow(rgb, [(1200, 200)], (40, 40, 30), (900, 700))
 

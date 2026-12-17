@@ -9,3 +9,5 @@ long2_audio.wav
 kokoro.onnx
 voices.bin
 __pycache__/
+long2vo_old/
+long2vo_b/

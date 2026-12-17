@@ -174,3 +174,63 @@ def scare_sound(kind, rng=None):
     v = _scare_v2(kind, rng)
     return v if v is not None else _old_scare_sound(kind, rng)
 SCARES = SCARES + ("wax_shriek", "chair_drag")
+
+# ---- added for long002 v2 (owner: no reused screech / shuffle / boom)
+def _scare_v3(kind, rng=None):
+    r = rng or np.random.default_rng(23)
+    def bp(x, lo, hi): return sosfilt(butter(2, [lo, hi], "bandpass", fs=SR, output="sos"), x)
+    def lp(x, f): return sosfilt(butter(2, f, "lowpass", fs=SR, output="sos"), x)
+    if kind == "wax_groan":    # the Guest: a deep, wet, gurgling groan sliding down in pitch, bubbles popping in it (no screech)
+        n, k = _seg(3.2)
+        f0 = 92 * np.exp(-k * 0.22) * (1 + 0.04 * np.sin(2 * np.pi * 5.5 * k))
+        ph = np.cumsum(2 * np.pi * f0 / SR); saw = 2 * ((ph / (2 * np.pi)) % 1) - 1
+        va = bp(saw, 560, 840) + 0.6 * bp(saw, 900, 1300) + 0.2 * bp(saw, 2200, 2700)      # "aaah"
+        vo = bp(saw, 280, 440) + 0.6 * bp(saw, 560, 840) + 0.1 * bp(saw, 2200, 2700)       # "oooh"
+        x_ = k / k[-1]; voc = 2.2 * ((1 - x_) * va + x_ * vo)
+        rough = 1 + 0.6 * lp(r.normal(0, 1, n), 30)
+        bub = np.zeros(n)
+        for s in r.uniform(0.1, 3.0, 40):                   # wet pops
+            i = int(s * SR); m_ = int(0.03 * SR); kk = np.arange(m_) / SR
+            if i + m_ < n: bub[i:i + m_] += np.sin(2 * np.pi * (300 + 900 * r.random()) * (1 + 6 * kk) * kk) * np.exp(-kk * 120)
+        env = np.minimum(1, k * 4) * np.exp(-np.maximum(0, k - 2.2) * 2.5)
+        return np.tanh(1.6 * voc * rough) * env + 0.35 * bub * env
+    if kind == "steam_collapse":   # water thrown on a fire: a big steam hiss, then a low moan collapsing under it
+        n, k = _seg(3.0)
+        hiss = bp(r.normal(0, 1, n), 2500, 11000) * np.minimum(1, k * 12) * np.exp(-k * 0.9)
+        crack = bp(r.normal(0, 1, n), 800, 4000) * (r.random(n) > 0.996) * np.exp(-k * 1.5) * 3
+        f0 = 140 * np.exp(-k * 0.6); ph = np.cumsum(2 * np.pi * f0 / SR); moan = bp(np.sign(np.sin(ph)), 150, 900) * np.minimum(1, k * 2) * np.exp(-k * 0.7)
+        return 0.8 * hiss + 0.4 * crack + 0.55 * moan
+    if kind == "flame_whoomp":     # candles flaring at once: a soft low 'whoomp' of air and fire (replaces the old boom)
+        n, k = _seg(1.2)
+        air = lp(r.normal(0, 1, n), 400) * np.exp(-k * 5) * np.minimum(1, k * 60)
+        roar = bp(r.normal(0, 1, n), 200, 1500) * np.exp(-k * 3.5) * np.minimum(1, k * 30) * 0.5
+        return 1.6 * air + roar
+    return None
+_old_scare_sound_v2 = scare_sound
+def scare_sound(kind, rng=None):
+    v = _scare_v3(kind, rng)
+    return v if v is not None else _old_scare_sound_v2(kind, rng)
+SCARES = SCARES + ("wax_groan", "steam_collapse", "flame_whoomp")
+
+def _stair_steps(self, a, b, step=0.32, g=0.4):
+    """footsteps on old wooden stairs/boards: a hollow woody knock per step, some steps creak (replaces the old generic steps)"""
+    r = self.rng
+    for i, s in enumerate(np.arange(a, b, step)):
+        n = int(0.25 * SR); k = np.arange(n) / SR; f = 160 + 90 * r.random()
+        knock = (np.sin(2 * np.pi * f * k) + 0.5 * np.sin(2 * np.pi * f * 2.7 * k)) * np.exp(-k * 28) + 0.25 * self.bp(self.noise(n), 600, 3000) * np.exp(-k * 80)
+        self.hit(s + r.uniform(-0.02, 0.02), knock.astype(np.float32), g, (-0.2 if i % 2 else 0.2))
+        if r.random() < 0.35:   # board creak
+            m_ = int(0.5 * SR); kk = np.arange(m_) / SR; fc = 420 + 200 * np.sin(2 * np.pi * 1.5 * kk)
+            cr = self.bp(np.sign(np.sin(np.cumsum(2 * np.pi * fc / SR))) * (np.sin(2 * np.pi * 31 * kk) > 0), 300, 2500) * np.sin(np.pi * kk / kk[-1])
+            self.hit(s + 0.05, g * 0.35 * cr)
+def _drip_steps(self, a, b, step=0.9, g=0.45):
+    """the Guest following: a heavy wet step (soft squelch + low thud), then wax drips plinking after it"""
+    r = self.rng
+    for s in np.arange(a, b, step):
+        n = int(0.4 * SR); k = np.arange(n) / SR
+        sq = self.lp(self.noise(n), 700) * np.exp(-k * 14) * (1 + np.sin(2 * np.pi * 9 * k)) + 0.8 * np.sin(2 * np.pi * 55 * k) * np.exp(-k * 12)
+        self.hit(s, g * sq)
+        for j in range(r.integers(2, 4)):
+            m_ = int(0.08 * SR); kk = np.arange(m_) / SR; f = 1400 + 900 * r.random()
+            self.hit(s + 0.12 + j * r.uniform(0.08, 0.2), g * 0.35 * np.sin(2 * np.pi * f * (1 - 2.5 * kk) * kk) * np.exp(-kk * 60))
+Mix.stair_steps = _stair_steps; Mix.drip_steps = _drip_steps

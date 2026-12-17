@@ -36,5 +36,11 @@ Prefer things never used before; reuse only an entry that hasn't appeared in the
 | wail | bending ghostly wail | — | — |
 | creak_slam | door creak then slam | — | — |
 | silence_click | everything drops out, one tiny click | — | — |
-| wax_shriek | sizzle like water on a flame rising into a thin squeal | long002 | long002 |
+| wax_shriek | sizzle rising into a thin squeal — owner heard it as the same old screech; don't use | — | — |
 | chair_drag | heavy wooden chair scraping slowly across floorboards | long002 | long002 |
+| wax_groan | deep wet gurgling groan sliding down in pitch, bubbles popping (the Guest) | long002 | long002 |
+| steam_collapse | big steam hiss (water on fire) with a low moan collapsing under it | long002 | long002 |
+| flame_whoomp | soft low whoomp of air and fire (use instead of the old `boom`) | long002 | long002 |
+| `Mix.stair_steps` | hollow wooden knocks per step, some boards creak (use instead of old `steps`) | long002 | long002 |
+| `Mix.drip_steps` | heavy wet squelch step + wax drips plinking (something following) | long002 | long002 |
+| RETIRED: `Mix.steps`, `Mix.boom`, `Mix.sting`, `scream_burst` | the owner hears these as "the same sounds as before" — never use again | ep1 | long001 |

@@ -357,8 +357,8 @@ def person(st: Look, pose="idle", eyes="open", mouth="closed", look=(0.0, 0.0), 
         t.poly(P([(cx_ + nx * cw / 2 - dx / L_ * 14, cy_ + ny * cw / 2 - dy / L_ * 14), (cx_ + nx * cw / 2, cy_ + ny * cw / 2), (cx_ - nx * cw / 2, cy_ - ny * cw / 2),
                   (cx_ - nx * cw / 2 - dx / L_ * 14, cy_ - ny * cw / 2 - dy / L_ * 14)]), _sk(st.top, 0.85), FINE, INK)   # cuff
     walk = pose.startswith("walk")
-    if pose not in ("scared",) and not walk: arm(-1)
-    if pose not in ("phone", "scared", "flash") and not walk: arm(1)
+    if pose not in ("scared", "lift") and not walk: arm(-1)
+    if pose not in ("phone", "scared", "flash", "lift") and not walk: arm(1)
     if walk:   # "walk<k>", k in -4..4: arms swing opposite to each other (front view: the forward hand rises toward the middle)
         k = int(pose[4:]) / 4.0
         for s in (-1, 1):
@@ -378,6 +378,10 @@ def person(st: Look, pose="idle", eyes="open", mouth="closed", look=(0.0, 0.0), 
         for s in (-1, 1):
             bent_arm(s, (s * (B["dlt"] + 40), 420), (s * 118, 266), s > 0)
             hand(X(s * 112), Y(190), -s, 1.0)
+    elif pose == "lift":   # both arms raised overhead (lifting something heavy)
+        for s_ in (-1, 1):
+            bent_arm(s_, (s_ * (B["dlt"] + 70), 150), (s_ * 120, -250), s_ > 0)
+            hand(X(s_ * 116), Y(-300), -s_, 1.0)
     elif pose == "flash":
         bent_arm(1, (B["dlt"] + 40, 520), (B["dlt"] + 130, 600))
         t.smooth = False
