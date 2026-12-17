@@ -1,5 +1,14 @@
 # Night Shift Tales – daily Short pipeline
 
+## LONG-FORM VIDEO (from 2026-12-17, owner request) — separate from the two daily Shorts
+A third daily run (starts 5:47 PM ET, ready ~8 PM ET) makes ONE regular, horizontal YouTube video of 15+ minutes. It does NOT change the two daily Shorts in any way.
+- Standalone story each day (not chapters of the Shorts), new premise/character/creature/setting not used in EPISODES.md or LONG.md; same cartoon style, same narrator (Kokoro am_michael).
+- 1920x1080 landscape, 30fps, 15:00-20:00 long (never under 15:00). Use a landscape copy of the toolkit (`pipeline/long<NNN>/`, toonkit with W, H = 1920, 1080; captions lower-center, below faces; sets drawn wide).
+- Plan it as 5-6 acts of ~3 min (~2,000-2,500 words narration), 10-14 sets reused with different lighting/camera, 150+ shots (new shot or camera move every 4-7 s), the main character on screen with expressions, 3-4 scares spread through the story, sound design with mix.py, an intro title card and an end card.
+- Render in scene chunks (encode() already does this); expect ~90-120 min on 2 cores. Encode at crf 23, keep the file under 2 GB.
+- The file is too big for the repo (GitHub's 100 MB limit): upload it as an asset of a GitHub Release tagged long<NNN>, and commit only the pipeline folder (no video). Never auto-upload it to YouTube (Windsor.ai's daily upload is used by the 4 PM Short); the owner posts it by hand.
+- Log it in LONG.md (number, date, title, premise, main character, length, download link).
+
 ## LENGTH (from 2026-12-16): TikTok-eligible
 Every episode must be MORE than 60 seconds so it qualifies for TikTok's Creator Rewards (owner posts to TikTok by hand; we only auto-post to YouTube).
 Target a total video length of 70-90 seconds (narration ~65-85 s + end card). Hard limits: at least 65 s total, at most 170 s (YouTube Shorts cap is 3 min).
