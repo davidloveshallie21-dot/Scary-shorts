@@ -7,6 +7,7 @@ import toonkit as K
 from toonkit import Toon, INK, LW, shade, blend
 
 SW, SH = 2400, 1350
+FLAT = False  # True: characters drawn without baked side-shading (lighting is applied per scene by toonfx.lit)
 HAND_F = "/usr/share/fonts/truetype/google-fonts/ofl/comicrelief/ComicRelief-Bold.ttf"
 HAND_R = "/usr/share/fonts/truetype/google-fonts/ofl/comicrelief/ComicRelief-Regular.ttf"
 
@@ -41,33 +42,65 @@ CPY, CPY_D = (146, 160, 164), (108, 122, 128)
 HB, HB_D, SILV = (26, 22, 28), (52, 46, 58), (196, 198, 210)
 JK, JK_D = (52, 82, 68), (36, 60, 50)
 
-def _eyes(t, pt, X, Y, eyes, look, skin, worried, copy=False, size=1.0):
+IRIS = (112, 72, 44)
+def _eyes(t, pt, X, Y, eyes, look, skin, worried, copy=False, size=1.0, iris=IRIS):
     for ex in (-72, 72):
+        s_ = 1 if ex > 0 else -1
         if copy and eyes != "closed":
             t.ell((X(ex - 50), Y(-92), X(ex + 50), Y(0)), (8, 8, 12), 3)
-            t.ell((X(ex - 14), Y(-70), X(ex - 2), Y(-58)), (230, 236, 240), 0); continue
+            t.ell((X(ex - 18), Y(-72), X(ex - 4), Y(-58)), (230, 236, 240), 0); t.ell((X(ex + 10), Y(-34), X(ex + 16), Y(-28)), (160, 170, 180), 0); continue
+        # socket shadow + crease
+        t.ell((X(ex - 48), Y(-74), X(ex + 48), Y(-2)), shade(skin, 0.93), 0)
         if eyes in ("closed", "happy"):
             a0, a1 = (20, 160) if eyes == "closed" else (200, 340)
-            t.arc((X(ex - 42), Y(-58), X(ex + 42), Y(-14)), a0, a1, INK, 5); continue
+            t.arc((X(ex - 42), Y(-58), X(ex + 42), Y(-14)), a0, a1, INK, 5)
+            if eyes == "closed": t.line(pt([(ex + s_ * 38, -34), (ex + s_ * 50, -26)]), INK, 4)
+            continue
         top = {"half": -46, "wide": -80, "down": -40}.get(eyes, -68)
-        t.ell((X(ex - 40), Y(top), X(ex + 40), Y(-10)), (246, 242, 236))
-        pr = 8 if eyes == "wide" else 12; lk = (look[0], 0.9) if eyes == "down" else look
-        px, py = ex + lk[0] * 18, (top - 10) / 2 - 1 + lk[1] * 12
-        t.ell((X(px - pr), Y(py - pr), X(px + pr), Y(py + pr)), (40, 26, 18), 0)
-        t.ell((X(px - 3), Y(py - 6), X(px + 3), Y(py)), (255, 255, 255), 0)
+        t.arc((X(ex - 40), Y(top - 18), X(ex + 40), Y(top + 22)), 205, 335, shade(skin, 0.7), 3)  # lid crease
+        t.ell((X(ex - 40), Y(top), X(ex + 40), Y(-10)), (246, 242, 236), 0)
+        t.ell((X(ex - 40), Y(top + 22), X(ex + 40), Y(-6)), (226, 220, 214), 0)  # lower white shadow
+        pr = 9 if eyes == "wide" else 13; lk = (look[0], 0.9) if eyes == "down" else look
+        px, py = ex + lk[0] * 16, (top - 10) / 2 - 1 + lk[1] * 10
+        ir = pr + 9
+        t.ell((X(px - ir), Y(py - ir), X(px + ir), Y(py + ir)), iris, 2, shade(iris, 0.5))
+        t.ell((X(px - ir + 5), Y(py + 2), X(px + ir - 5), Y(py + ir - 3)), shade(iris, 1.25), 0)
+        t.ell((X(px - pr * 0.7), Y(py - pr * 0.7), X(px + pr * 0.7), Y(py + pr * 0.7)), (18, 12, 10), 0)
+        t.ell((X(px - 9), Y(py - 10), X(px - 1), Y(py - 2)), (255, 255, 255), 0); t.ell((X(px + 5), Y(py + 5), X(px + 9), Y(py + 9)), (240, 240, 240), 0)
         if eyes in ("half", "down"):
-            t.poly(pt([(ex - 42, top - 2), (ex + 42, top - 2), (ex + 42, top + 12), (ex - 42, top + 12)]), skin, 0); t.line(pt([(ex - 40, top + 10), (ex + 40, top + 10)]), INK, 5)
-        else: t.arc((X(ex - 42), Y(top - 6), X(ex + 42), Y(-12)), 200, 340, INK, 6)
+            t.poly(pt([(ex - 42, top - 6), (ex + 42, top - 6), (ex + 42, top + 12), (ex - 42, top + 12)]), shade(skin, 0.9), 0); t.line(pt([(ex - 40, top + 10), (ex, top + 13), (ex + 40, top + 10)]), INK, 6)
+        else:
+            t.arc((X(ex - 42), Y(top - 4), X(ex + 42), Y(-12)), 195, 345, INK, 7)
+            t.line(pt([(ex + s_ * 36, top + 14), (ex + s_ * 52, top + 4)]), INK, 5)  # lash flick
+        t.arc((X(ex - 34), Y(top + 6), X(ex + 34), Y(-6)), 30, 150, shade(skin, 0.62), 3)  # lower lid
+
+def _teeth(t, top, bot, n, col=(236, 232, 214), depth=0.42, ink=(70, 40, 40)):
+    """teeth that sit on the gums: sampled along the mouth's own top edge (pointing down) and bottom edge (pointing up)"""
+    def sample(path, k):
+        p = np.array(path, np.float32); seg = np.sqrt(((p[1:] - p[:-1]) ** 2).sum(1)); cum = np.concatenate([[0], np.cumsum(seg)])
+        u = np.linspace(0, cum[-1], k); return np.stack([np.interp(u, cum, p[:, 0]), np.interp(u, cum, p[:, 1])], 1)
+    T, B = sample(top, n + 1), sample(bot, n + 1)
+    for i in range(n):
+        for (E, O, f) in ((T, B, depth), (B, T, depth * 0.8)):
+            a, b = E[i], E[i + 1]; m_ = (a + b) / 2; o = (O[i] + O[i + 1]) / 2
+            tip = m_ + (o - m_) * f
+            t.poly([tuple(a), tuple(b), tuple(tip)], col, 1, ink)
+
+def _face_extras(t, pt, X, Y, sk, skd, mouth_closed=True, lip=(158, 74, 76)):
+    for k in (-1, 1): t.ell((X(k * 92 - 34), Y(40), X(k * 92 + 34), Y(80)), (min(255, sk[0] + 6), max(0, sk[1] - 4), max(0, sk[2] - 3)), 0)  # cheeks
+    t.ell((X(-18), Y(54), X(-6), Y(62)), shade(skd, 0.7), 0); t.ell((X(8), Y(54), X(20), Y(62)), shade(skd, 0.7), 0)  # nostrils
 
 @functools.lru_cache(maxsize=96)
 def ines(pose="idle", eyes="open", mouth="closed", look=(0, 0), copy=False):
     """pose: idle | flash | phone | scared | touch ; eyes: open | wide | half | closed | down ; mouth: closed | open | gasp | smile | grin"""
-    t = Toon(NW, NH, sprite=True); cx, cy = 380, 420
+    t = Toon(NW, NH, sprite=True); t.smooth = False; cx, cy = 380, 420  # crisp jacket, rounded face/hair
     X = lambda x: cx + x; Y = lambda y: cy + y; pt = lambda pts: [(X(x), Y(y)) for x, y in pts]
     sk, skd = (CPY, CPY_D) if copy else (SKI, SKI_D)
     # jacket
     body = pt([(-255, 330), (255, 330), (335, 900), (-335, 900)])
-    t.poly(body, JK); t.poly(pt([(70, 340), (255, 330), (335, 900), (130, 900)]), JK_D, 0); t.poly(body, None)
+    t.poly(body, JK)
+    if not FLAT: t.poly(pt([(70, 340), (255, 330), (335, 900), (130, 900)]), JK_D, 0)
+    t.poly(body, None)
     t.poly(pt([(-70, 300), (0, 430), (70, 300)]), (200, 204, 200))  # shirt collar
     t.poly(pt([(-110, 300), (-10, 470), (-140, 600), (-200, 330)]), JK_D); t.poly(pt([(110, 300), (10, 470), (140, 600), (200, 330)]), shade(JK_D, 0.85))
     t.line(pt([(0, 440), (0, 900)]), shade(JK_D, 0.7), 4)
@@ -76,9 +109,13 @@ def ines(pose="idle", eyes="open", mouth="closed", look=(0, 0), copy=False):
     t.rect((X(150), Y(330), X(205), Y(430)), (30, 30, 34), 3, 8); t.line(pt([(190, 330), (196, 250)]), (30, 30, 34), 6)  # radio
     t.rect((X(-230), Y(700), X(-110), Y(720)), shade(JK_D, 0.8), 0)
     # neck + head
-    t.poly(pt([(-55, 170), (55, 170), (62, 300), (0, 340), (-62, 300)]), skd)
-    head = pt([(-145, -150), (-152, 0), (-134, 110), (-84, 195), (-32, 234), (32, 234), (84, 195), (134, 110), (152, 0), (145, -150), (90, -225), (0, -245), (-90, -225)])
-    t.poly(head, sk); t.poly(pt([(75, -200), (145, -150), (152, 0), (134, 110), (84, 195), (32, 234), (80, 110), (106, -20)]), skd, 0); t.poly(head, None)
+    t.smooth = True
+    t.poly(pt([(-44, 160), (44, 160), (50, 300), (0, 336), (-50, 300)]), skd)  # slender neck
+    # softer, narrower jaw and pointed chin (female)
+    head = pt([(-140, -150), (-146, -10), (-132, 84), (-100, 156), (-56, 206), (-18, 230), (18, 230), (56, 206), (100, 156), (132, 84), (146, -10), (140, -150), (88, -222), (0, -242), (-88, -222)])
+    t.poly(head, sk)
+    if not FLAT: t.poly(pt([(75, -200), (140, -150), (146, -10), (132, 84), (100, 156), (56, 206), (18, 230), (70, 110), (100, -20)]), skd, 0)
+    t.poly(head, None)
     if copy:
         for k in range(3): t.line(pt([(-130 + k * 12, 120 + k * 22), (-110 + k * 12, 128 + k * 22)]), skd, 4)
         t.line(pt([(-40, -200), (-90, -120)]), (200, 214, 220), 5); t.line(pt([(110, 20), (120, 90)]), (200, 214, 220), 4)
@@ -86,19 +123,30 @@ def ines(pose="idle", eyes="open", mouth="closed", look=(0, 0), copy=False):
     t.poly(pt([(-178, 150), (-185, -60), (-160, -210), (-80, -280), (20, -292), (110, -268), (175, -200), (192, -60), (186, 150), (150, 170), (150, -60), (120, -150), (60, -130), (-10, -150), (-70, -120), (-120, -140), (-150, -60), (-140, 170)]), HB)
     for k in range(4): t.line(pt([(-160 + k * 6, -100 + k * 60), (-158 + k * 4, -40 + k * 60)]), HB_D, 3)
     t.poly(pt([(-60, -275), (-10, -288), (-60, -150), (-110, -125), (-90, -200)]), SILV, 2)  # silver streak
-    worried = eyes in ("wide",); by = -96 if worried else -86
-    t.line(pt([(-112, by + 8), (-75, by - 4), (-38, by + (2 if worried else 8))]), HB, 7)
-    t.line(pt([(38, by + (2 if worried else 8)), (75, by - 4), (112, by + 8)]), HB, 7)
+    worried = eyes in ("wide",); by = -100 if worried else -90
+    if not copy: _face_extras(t, pt, X, Y, sk, skd)
     _eyes(t, pt, X, Y, eyes, look, sk, worried, copy)
+    t.poly(pt([(-114, by + 10), (-76, by - 6), (-36, by + (0 if worried else 6)), (-40, by + (8 if worried else 14)), (-76, by + 4), (-112, by + 16)]), HB, 2)
+    t.poly(pt([(36, by + (0 if worried else 6)), (76, by - 6), (114, by + 10), (112, by + 16), (76, by + 4), (40, by + (8 if worried else 14))]), HB, 2)
     if copy: t.line(pt([(-10, -10), (-14, 40)]), INK, 4); t.line(pt([(10, -10), (14, 40)]), INK, 4)
-    else: t.line(pt([(-6, -24), (-18, 52), (-2, 66), (18, 60)]), shade(skd, 0.8), 4)
+    else: t.line(pt([(-2, -4), (-12, 50), (0, 60), (14, 56)]), shade(skd, 0.78), 3)
     LIP = (150, 70, 70)
     if copy or mouth == "grin":
         gw = 128
-        t.poly(pt([(-gw, 80), (-gw * 0.5, 110), (0, 116), (gw * 0.5, 110), (gw, 80), (gw * 0.7, 150), (0, 176), (-gw * 0.7, 150)]), (50, 12, 20))
-        for x in np.linspace(-gw * 0.85, gw * 0.85, 15): t.line(pt([(x, 100 + 0.002 * x * x), (x + 3, 122 + 0.001 * x * x)]), (236, 232, 214), 4)
-    elif mouth == "closed": t.line(pt([(-32, 130), (0, 134), (32, 130)]), LIP, 6)
-    elif mouth == "smile": t.arc((X(-44), Y(88), X(44), Y(142)), 20, 160, LIP, 6)
+        top = pt([(-gw, 80), (-gw * 0.5, 110), (0, 116), (gw * 0.5, 110), (gw, 80)]); bot = pt([(-gw, 80), (-gw * 0.7, 150), (0, 176), (gw * 0.7, 150), (gw, 80)])
+        sm = t.smooth; t.smooth = False
+        t.poly(top + bot[::-1][1:-1], (50, 12, 20)); _teeth(t, top, bot, 14); t.poly(top + bot[::-1][1:-1], None)
+        t.smooth = sm
+    elif mouth == "closed":
+        sm_ = t.smooth; t.smooth = False
+        t.poly(pt([(-38, 130), (-16, 118), (-4, 122), (0, 120), (4, 122), (16, 118), (38, 130), (0, 133)]), (178, 84, 96), 2, (120, 50, 60))   # upper lip (cupid's bow)
+        t.poly(pt([(-36, 131), (0, 134), (36, 131), (22, 148), (0, 153), (-22, 148)]), (196, 104, 114), 2, (120, 50, 60))                   # fuller lower lip
+        t.ell((X(-8), Y(138), X(10), Y(144)), (226, 160, 170), 0)
+        t.smooth = sm_
+    elif mouth == "smile":
+        sm_ = t.smooth; t.smooth = False
+        t.poly(pt([(-46, 116), (-20, 126), (0, 128), (20, 126), (46, 116), (24, 146), (0, 152), (-24, 146)]), (196, 104, 114), 2, (120, 50, 60))
+        t.line(pt([(-44, 118), (0, 132), (44, 118)]), (120, 50, 60), 4); t.smooth = sm_
     elif mouth == "open": t.poly(pt([(-34, 118), (0, 112), (34, 118), (24, 146), (0, 152), (-24, 146)]), (100, 34, 40))
     else: t.ell((X(-26), Y(110), X(26), Y(178)), (86, 26, 34))
     if pose == "scared":
@@ -124,26 +172,38 @@ def ines(pose="idle", eyes="open", mouth="closed", look=(0, 0), copy=False):
 WSK, WSK_D = (232, 196, 176), (196, 158, 140)
 @functools.lru_cache(maxsize=16)
 def walt(eyes="open", mouth="closed", look=(0, 0)):
-    t = Toon(NW, NH, sprite=True); cx, cy = 380, 420
+    t = Toon(NW, NH, sprite=True); t.smooth = False; cx, cy = 380, 420
     X = lambda x: cx + x; Y = lambda y: cy + y; pt = lambda pts: [(X(x), Y(y)) for x, y in pts]
     COAT, COAT_D = (112, 82, 58), (84, 60, 42)
     body = pt([(-270, 330), (270, 330), (350, 900), (-350, 900)])
-    t.poly(body, COAT); t.poly(pt([(80, 340), (270, 330), (350, 900), (140, 900)]), COAT_D, 0); t.poly(body, None)
+    t.poly(body, COAT)
+    if not FLAT: t.poly(pt([(80, 340), (270, 330), (350, 900), (140, 900)]), COAT_D, 0)
+    t.poly(body, None)
     t.poly(pt([(-150, 260), (0, 420), (150, 260), (210, 360), (0, 520), (-210, 360)]), (150, 40, 40))  # scarf
     t.poly(pt([(-120, 300), (-20, 520), (-160, 640), (-230, 340)]), COAT_D); t.poly(pt([(120, 300), (20, 520), (160, 640), (230, 340)]), shade(COAT_D, 0.85))
     for k in range(3): t.ell((X(-12), Y(600 + k * 90), X(12), Y(624 + k * 90)), (40, 30, 24), 0)
-    t.poly(pt([(-55, 170), (55, 170), (62, 300), (0, 330), (-62, 300)]), WSK_D)
-    head = pt([(-150, -130), (-158, 10), (-140, 120), (-90, 205), (-35, 240), (35, 240), (90, 205), (140, 120), (158, 10), (150, -130), (90, -210), (0, -230), (-90, -210)])
-    t.poly(head, WSK); t.poly(pt([(75, -190), (150, -130), (158, 10), (140, 120), (90, 205), (35, 240), (80, 110), (106, -20)]), WSK_D, 0); t.poly(head, None)
+    t.smooth = True
+    t.poly(pt([(-72, 160), (72, 160), (80, 300), (0, 330), (-80, 300)]), WSK_D)  # thick neck
+    t.line(pt([(-6, 236), (0, 262), (8, 236)]), shade(WSK_D, 0.8), 3)  # adam's apple
+    # square, heavy jaw (male)
+    head = pt([(-152, -130), (-160, 10), (-156, 120), (-140, 186), (-104, 226), (-50, 246), (50, 246), (104, 226), (140, 186), (156, 120), (160, 10), (152, -130), (90, -210), (0, -230), (-90, -210)])
+    t.poly(head, WSK)
+    if not FLAT: t.poly(pt([(75, -190), (152, -130), (160, 10), (156, 120), (140, 186), (104, 226), (50, 246), (80, 110), (106, -20)]), WSK_D, 0)
+    t.poly(head, None)
+    t.line(pt([(-60, 34), (-78, 120), (-64, 170)]), shade(WSK_D, 0.82), 4); t.line(pt([(60, 34), (78, 120), (64, 170)]), shade(WSK_D, 0.82), 4)  # nasolabial folds
+    t.line(pt([(-104, -62), (-40, -58)]), shade(WSK_D, 0.85), 6); t.line(pt([(40, -58), (104, -62)]), shade(WSK_D, 0.85), 6)  # heavy brow ridge
+    for k in range(2): t.line(pt([(-70, -118 - k * 14), (70, -118 - k * 14)]), shade(WSK_D, 0.88), 3)  # forehead lines
     for k in (-1, 1): t.ell((X(k * 158 - 26), Y(-30), X(k * 158 + 26), Y(70)), WSK if k < 0 else WSK_D)
     for k in (-1, 1): t.poly(pt([(k * 150, -120), (k * 175, -40), (k * 160, 40), (k * 140, -60)]), (226, 226, 222), 2)  # white sides
     # cap
     t.poly(pt([(-165, -120), (-150, -230), (-60, -290), (60, -290), (150, -230), (165, -120)]), (40, 52, 80))
     t.poly(pt([(-170, -130), (170, -130), (200, -95), (-200, -95)]), (30, 40, 64))
     for k in (-1, 1): t.line(pt([(-125, -40), (-40, -30)]) if k < 0 else pt([(40, -30), (125, -40)]), INK, 3)
-    t.line(pt([(-112, -80), (-40, -72)]), (220, 220, 216), 12); t.line(pt([(40, -72), (112, -80)]), (220, 220, 216), 12)  # bushy brows
-    _eyes(t, pt, X, Y, eyes, look, WSK, False)
-    t.line(pt([(-6, -24), (-22, 62), (-2, 76), (22, 68)]), shade(WSK_D, 0.8), 5)
+    _face_extras(t, pt, X, Y, WSK, WSK_D)
+    _eyes(t, pt, X, Y, eyes, look, WSK, False, iris=(80, 110, 140))
+    t.poly(pt([(-120, -78), (-80, -100), (-36, -92), (-38, -76), (-80, -82), (-118, -66)]), (176, 174, 170), 2)
+    t.poly(pt([(36, -92), (80, -100), (120, -78), (118, -66), (80, -82), (38, -76)]), (176, 174, 170), 2)  # heavy gray brows
+    t.line(pt([(-8, -24), (-28, 66), (-6, 82), (26, 74)]), shade(WSK_D, 0.75), 6)  # bigger nose
     if mouth == "open": t.poly(pt([(-34, 136), (0, 130), (34, 136), (24, 162), (0, 168), (-24, 162)]), (100, 34, 40))
     else: t.line(pt([(-34, 146), (0, 150), (34, 146)]), (150, 80, 80), 6)
     t.poly(pt([(-95, 130), (-60, 92), (0, 100), (60, 92), (95, 130), (60, 122), (0, 128), (-60, 122)]), (236, 236, 232))  # mustache
@@ -156,7 +216,7 @@ VW_, VH_ = 600, 1600
 @functools.lru_cache(maxsize=16)
 def visitor_back(hair=False, arms="down", jacket=False):
     """seen from behind, standing at the glass. 600x1600 sprite; head top ~ y 50"""
-    t = Toon(VW_, VH_, sprite=True); c = 300
+    t = Toon(VW_, VH_, sprite=True); t.smooth = True; c = 300
     for s in (-1, 1):  # legs
         t.poly([(c + s * 20, 900), (c + s * 95, 900), (c + s * 80, 1560), (c + s * 40, 1560)], VSK_D if s > 0 else VSK)
         t.poly([(c + s * 30, 1550), (c + s * 95, 1550), (c + s * 120, 1595), (c + s * 20, 1595)], VSK_D)
@@ -193,7 +253,7 @@ def visitor_back(hair=False, arms="down", jacket=False):
 @functools.lru_cache(maxsize=8)
 def visitor_face(grin=1.0, hair=False, eyes="open"):
     """front face for scares. 1000x1100; face center (500, 480)"""
-    t = Toon(1000, 1100, sprite=True); cx, cy = 500, 480
+    t = Toon(1000, 1100, sprite=True); t.smooth = True; cx, cy = 500, 480
     t.poly([(cx - 330, 1100), (cx - 260, 820), (cx - 100, 760), (cx + 100, 760), (cx + 260, 820), (cx + 330, 1100)], (52, 82, 68) if hair else VSK_D)
     t.poly([(cx - 90, 640), (cx + 90, 640), (cx + 110, 800), (cx - 110, 800)], VSK_D)
     for s in (-1, 1):
@@ -210,10 +270,11 @@ def visitor_face(grin=1.0, hair=False, eyes="open"):
         t.ell((cx + ex - 40, cy - 110, cx + ex - 16, cy - 86), (236, 240, 244), 0)
     for s in (-1, 1): t.line([(cx + s * 14, cy + 40), (cx + s * 22, cy + 80)], INK, 6)
     gw = 200 * grin
-    t.poly([(cx - gw, cy + 120), (cx - gw * 0.55, cy + 160), (cx, cy + 168), (cx + gw * 0.55, cy + 160), (cx + gw, cy + 120), (cx + gw * 0.7, cy + 210 + 20 * grin), (cx, cy + 240 + 30 * grin), (cx - gw * 0.7, cy + 210 + 20 * grin)], (44, 8, 16))
-    for x in np.linspace(cx - gw * 0.88, cx + gw * 0.88, 21):
-        t.poly([(x - 7, cy + 148 + 0.0006 * (x - cx) ** 2), (x + 7, cy + 148 + 0.0006 * (x - cx) ** 2), (x, cy + 196)], (236, 232, 214), 1)
-        t.poly([(x - 6, cy + 214 + 26 * grin - 0.0005 * (x - cx) ** 2), (x + 6, cy + 214 + 26 * grin - 0.0005 * (x - cx) ** 2), (x + 2, cy + 176 + 26 * grin)], (226, 222, 204), 1)
+    top = [(cx - gw, cy + 120), (cx - gw * 0.55, cy + 160), (cx, cy + 168), (cx + gw * 0.55, cy + 160), (cx + gw, cy + 120)]
+    bot = [(cx - gw, cy + 120), (cx - gw * 0.7, cy + 210 + 20 * grin), (cx, cy + 240 + 30 * grin), (cx + gw * 0.7, cy + 210 + 20 * grin), (cx + gw, cy + 120)]
+    sm = t.smooth; t.smooth = False
+    t.poly(top + bot[::-1][1:-1], (44, 8, 16)); _teeth(t, top, bot, 20, depth=0.5); t.poly(top + bot[::-1][1:-1], None)
+    t.smooth = sm
     for k in range(5): t.line([(cx - 180 + k * 80, cy - 260 + (k % 2) * 30), (cx - 176 + k * 80, cy - 200 + (k % 2) * 30)], VSK_L, 4)
     return t.done()
 
@@ -658,7 +719,7 @@ HOME = build_home()
 
 @functools.lru_cache(maxsize=16)
 def walt_phone(eyes="open", mouth="closed", look=(0, 0)):
-    rgb, m = walt(eyes, mouth, look); t = Toon(NW, NH, sprite=True); cx, cy = 380, 420
+    rgb, m = walt(eyes, mouth, look); t = Toon(NW, NH, sprite=True); t.smooth = True; cx, cy = 380, 420
     X = lambda x: cx + x; Y = lambda y: cy + y; pt = lambda pts: [(X(x), Y(y)) for x, y in pts]
     t.rect((X(150), Y(-120), X(232), Y(170)), (30, 30, 34), LW, 30)
     t.poly(pt([(130, 40), (230, 0), (290, 60), (280, 200), (190, 230), (140, 160)]), WSK)

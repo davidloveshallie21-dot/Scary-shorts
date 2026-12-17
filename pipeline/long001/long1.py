@@ -8,7 +8,16 @@ from toonkit import W, H, ease, lerp, fade, shake
 import long1art as A
 from long1art import put
 import toonfx as X
+A.FLAT = True  # faces drawn in flat color: no shading on faces
+OCC_I = ((26, 22, 28), (196, 146, 110)); OCC_W = ((40, 52, 80), (30, 40, 64), (232, 196, 176), (236, 236, 232))
 FX = __import__('os').environ.get('FX', '1') == '1'  # polish layer (set FX=0 for the old look)
+if FX:  # painted texture + ambient occlusion on every set
+    for _d in (A.LOBBY, A.OFFICE, A.JELLY, A.TOUCH, A.DEEP, A.GIFT, A.DOOR):
+        for _k in list(_d): _d[_k] = X.enrich_set(_d[_k])
+    for _k in list(A.TUN): A.TUN[_k] = (X.enrich_set(A.TUN[_k][0]), A.TUN[_k][1])
+    A.EXT_N, A.EXT_M, A.HOME = X.enrich_set(A.EXT_N), X.enrich_set(A.EXT_M), X.enrich_set(A.HOME)
+    A.CARD, A.LOG0, A.LOG1 = X.enrich_set(A.CARD, 0.15, 0.05), X.enrich_set(A.LOG0, 0.15, 0.05), X.enrich_set(A.LOG1, 0.15, 0.05)
+LIGHT = [X.LIGHTS["night"]]
 
 OFF = 4.0  # title card length; narration starts after it
 import os
@@ -82,6 +91,7 @@ def VB(fx, fy, sc=0.5, hair=False, arms="down", alpha=1.0, jacket=False):
         put(lay, A.visitor_back(hr, a, jacket), x - 300 * sc, fy - 1600 * sc + 3 * math.sin(t * 0.7), sc, al)
         return lay
     return f
+
 
 def SPR(spr, x, y, sc=1.0, alpha=1.0, flip=False, rot=0.0):
     def f(lay, t, u):
@@ -501,6 +511,8 @@ def render(t):
         if seg % 2 == 1: a = (a[0] + 60, a[1], a[2] * 0.92); b = (b[0] - 40, b[1], b[2] * 0.85)
         c = mv(a, b, su)
     else: c = mv(c0, c1, u)
+    if FX:
+        LIGHT[0] = X.LIGHTS["red" if red > 0.2 else {NIGHT: "night", DEEPL: "deep", RED: "red", MORN: "morning", OFFT: "office", EXTT: "ext", HOMET: "home"}.get(tint, "deep" if tint[1] < 0.8 else "night")]
     lay = layer(t)
     people = any(getattr(ch, "person", False) for ch in chars); is_cc = any(getattr(f, "cc", False) for f in fx)
     if FX and people and not is_cc: lay = X.dof(lay, c[2])
@@ -513,6 +525,7 @@ def render(t):
         if atm == "water": fr = X.caustics(fr, t, 16 if red == 0 else 8)
         elif atm == "dust": fr = X.dust(fr, t)
         if atm: fr = X.bloom(fr)
+        fr = X.film(fr)
     for f in fx: fr = f(fr, t, u)
     if t - t0 < 0.2 and k > 0: fr = fade(fr, 0.35 + 0.65 * (t - t0) / 0.2)
     if END0 - 0.5 < t: fr = fade(fr, (END0 - t) / 0.5)

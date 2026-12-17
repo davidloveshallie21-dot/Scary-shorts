@@ -12,6 +12,18 @@ def ease(x): x = min(max(x, 0.0), 1.0); return x * x * (3 - 2 * x)
 def lerp(a, b, t): return a + (b - a) * t
 def shade(c, k): return tuple(int(v * k) for v in c)
 
+def chaikin(pts, it=2, closed=True):
+    p = [tuple(map(float, q)) for q in pts]
+    for _ in range(it):
+        out = []; n = len(p); rng = range(n) if closed else range(n - 1)
+        if not closed: out.append(p[0])
+        for i in rng:
+            a, b = p[i], p[(i + 1) % n]
+            out += [(0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]), (0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1])]
+        if not closed: out.append(p[-1])
+        p = out
+    return p
+
 class Toon:
     """Draw at 2x with ink outlines. sprite=True also records an alpha mask."""
     def __init__(self, w, h, bg=(0, 0, 0), sprite=False):
@@ -24,7 +36,9 @@ class Toon:
     def _both(self, fn, *a, fill=None, outline=None, width=0, **k):
         fn(self.d)(*a, fill=fill, outline=outline, width=width, **k)
         if self.md is not None: fn(self.md)(*a, fill=255 if fill is not None else None, outline=255 if outline is not None else None, width=width, **k)
+    smooth = False  # set True on character sprites: rounded organic outlines instead of polygons
     def poly(self, pts, fill, ow=LW, ink=INK):
+        if self.smooth and len(pts) >= 4: pts = chaikin(pts, 2)
         self._both(lambda d: d.polygon, self._p(pts), fill=fill, outline=ink if ow else None, width=ow * S if ow else 0)
     def ell(self, b, fill, ow=LW, ink=INK):
         self._both(lambda d: d.ellipse, self._b(b), fill=fill, outline=ink if ow else None, width=ow * S if ow else 0)
@@ -32,6 +46,7 @@ class Toon:
         if r: self._both(lambda d: d.rounded_rectangle, self._b(b), r * S, fill=fill, outline=ink if ow else None, width=ow * S if ow else 0)
         else: self._both(lambda d: d.rectangle, self._b(b), fill=fill, outline=ink if ow else None, width=ow * S if ow else 0)
     def line(self, pts, col=INK, w=LW):
+        if self.smooth and len(pts) >= 3: pts = chaikin(pts, 2, closed=False)
         self.d.line(self._p(pts), fill=col, width=w * S, joint="curve")
         if self.md is not None: self.md.line(self._p(pts), fill=255, width=w * S, joint="curve")
     def arc(self, b, a0, a1, col=INK, w=LW):
