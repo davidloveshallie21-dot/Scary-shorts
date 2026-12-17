@@ -7,6 +7,9 @@ import toonkit as K
 from toonkit import W, H, ease, lerp, fade, shake
 import long1art as A
 from long1art import put
+import props as PR
+if __import__('os').environ.get('RT', '1') == '1':
+    A.fish = PR.fish; A.HOME = PR.build_home()
 import toonfx as X
 import realtoon as RTN
 RT = __import__('os').environ.get('RT', '1') == '1'   # new character drawing style (owner reference)
@@ -72,7 +75,7 @@ def IN(hx, hy, sc=0.8, pose="idle", eyes="open", mouth="closed", look=(0, 0), fl
             if speak: mo = SPEECH.mouth(t, ("closed", "open", "open"))
             if RT:
                 s2 = sc * 1.08
-                X.put_actor(lay, rt_ines(po, e, mo, lk, copy), x + 380 * sc - 500 * s2, y + 420 * sc - 400 * s2, s2, X.breath(t, 0.4) if not noblink else (1, 1, 0, 0), alpha, fl, r_)
+                X.put_actor(lay, rt_ines(po, e, mo, lk, copy), x - 500 * s2, y - 400 * s2, s2, X.breath(t, 0.4) if not noblink else (1, 1, 0, 0), alpha, fl, r_)
             else: X.put_actor(lay, A.ines(po, e, mo, lk, copy), x - 380 * sc, y - 420 * sc, sc, X.breath(t, 0.4) if not noblink else (1, 1, 0, 0), alpha, fl, r_)
             return lay
         if not noblink and e in ("open", "wide", "half") and blink(t): e = "closed"
@@ -95,7 +98,7 @@ def WA(hx, hy, sc=0.85, eyes="open", mouth="closed", look=(0, 0), phone=False, s
         if FX and RT:
             s2 = sc * 1.08; mo2 = {"open": "talk"}.get(mo, "closed")
             sp2 = RTN.person(L_WALT, "phone" if phone else "idle", e if e in ("open", "half", "closed") else "open", mo2, lk, "worried" if phone else "neutral")
-            X.put_actor(lay, sp2, x + 380 * sc - 500 * s2, hy + 420 * sc - 400 * s2, s2, X.breath(t, 1.9), al)
+            X.put_actor(lay, sp2, x - 500 * s2, hy - 400 * s2, s2, X.breath(t, 1.9), al)
         elif FX: X.put_actor(lay, spr, x - 380 * sc, hy - 420 * sc, sc, X.breath(t, 1.9), al)
         else: put(lay, spr, x - 380 * sc, hy - 420 * sc, sc, al)
         return lay
@@ -315,9 +318,9 @@ S(35, 0, tunnel(fish="none"), (1200, 800, 2000), (1200, 800, 1700), [IN(1200, la
   fx=[FL(lambda u, t: 960 + 600 * math.sin(t * 0.9), lambda u, t: 330 + 80 * math.cos(t * 1.3), 360, 0.55)])
 def refl_ines(alpha_vis=0.0, copy_al=0.0):
     def f(lay, t):
-        put(lay, A.ines("flash", "open", "closed", (0.5, 0)), 1700 - 380 * 0.6, 640 - 420 * 0.6, 0.6, 0.28, True)
+        put(lay, rt_ines("flash", "open", "closed", (0.5, 0), False) if RT else A.ines("flash", "open", "closed", (0.5, 0)), 1700 - (500 if RT else 380) * 0.6, 640 - (400 if RT else 420) * 0.6, 0.6, 0.28, True)
         if alpha_vis: put(lay, A.visitor_back(False), 1900 - 300 * 0.62, 1240 - 1600 * 0.62, 0.62, alpha_vis(t) if callable(alpha_vis) else alpha_vis)
-        if copy_al: put(lay, A.ines("idle", "open", "closed", (-0.6, 0), True), 1960 - 380 * 0.62, 600 - 420 * 0.62, 0.62, copy_al(t) if callable(copy_al) else copy_al, True)
+        if copy_al: put(lay, rt_ines("idle", "open", "closed", (-0.6, 0), True) if RT else A.ines("idle", "open", "closed", (-0.6, 0), True), 1960 - (500 if RT else 380) * 0.62, 600 - (400 if RT else 420) * 0.62, 0.62, copy_al(t) if callable(copy_al) else copy_al, True)
     return f
 S(36, 0, tunnel(fish="none", refl=refl_ines()), (1300, 740, 1900), (1400, 720, 1700), [IN(800, 820, 0.7, "flash", look=(1, -0.2), bob=0.3)])
 S(37, 0, tunnel(fish="none"), (1150, 760, 1100), (1150, 740, 950), [IN(1150, 760, 0.8, "flash", eyes="open", look=(1, 0))])
@@ -491,7 +494,7 @@ S(143, 0, static(A.LOG1), (735, 350, 1300), (735, 900, 1300), tint=MORN)
 S(143, 0.5, static(A.LOG1), (1600, 350, 1300), (1600, 900, 1300), tint=MORN)
 S(144, 0, static(A.LOG1), (1600, 1000, 900), (1650, 1100, 700), tint=MORN)
 S(145, 0, office(), (650, 600, 1000), (650, 590, 850), [WA(650, 600, 0.85, eyes="open", look=(0.6, -1))], MORN)
-def in_tank(lay, t): put(lay, A.ines("scared", "wide", "gasp"), 1200 - 380 * 0.75, 560 - 420 * 0.75 + 8 * math.sin(t * 1.3), 0.75)
+def in_tank(lay, t): put(lay, rt_ines("scared", "wide", "gasp", (0, 0), False) if RT else A.ines("scared", "wide", "gasp"), 1200 - (500 if RT else 380) * 0.75, 560 - (400 if RT else 420) * 0.75 + 8 * math.sin(t * 1.3), 0.75)
 S(146, 0, deep("morning", lvl=1.0, hands=True), WIDE, (1200, 620, 2100), tint=MORN, fx=[CCTV7(6, 2)])
 S(147, 0, deep("morning", lvl=1.0, inside=in_tank), (1200, 600, 2000), (1200, 560, 1400), tint=MORN, fx=[CCTV7(6, 2, 10)])
 S(147, 0.5, deep("morning", lvl=1.0, inside=in_tank), (1200, 520, 1200), (1200, 500, 950), tint=MORN, fx=[CCTV7(6, 2, 16)])

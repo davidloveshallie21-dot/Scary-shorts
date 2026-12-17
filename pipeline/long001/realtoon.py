@@ -8,6 +8,7 @@ import functools, math, numpy as np, cv2
 from dataclasses import dataclass
 from PIL import Image, ImageDraw
 from toonkit import Toon, shade
+from PIL import Image, ImageDraw
 
 INK = (22, 20, 22)
 LINE, FINE = 3, 2
@@ -28,6 +29,7 @@ class Look:
     age: int = 30                   # >55 adds wrinkles + gray brows
     mustache: tuple = None
     monster: bool = False           # the mimic: gray skin, black eyes, too-wide grin
+    tired: bool = False             # dark rings around the eyes (only for creepy/haunted moments)
     cap: tuple = None
     glasses: bool = False
 
@@ -37,7 +39,7 @@ class RT(Toon):
         super().__init__(w, h, sprite=True); self.sh = Image.new("L", (w * 2, h * 2), 0); self.shd = ImageDraw.Draw(self.sh)
     def shadow(self, pts, k=110):
         self.shd.polygon([(x * 2, y * 2) for x, y in pts], fill=k)
-    def finish(self, blur=2.5):
+    def finish(self, blur=1.2):
         rgb, m = self.done(glow_k=30)
         s = np.array(self.sh.resize((self.w, self.h), Image.BILINEAR)).astype(np.float32) / 255
         s = cv2.GaussianBlur(s, (0, 0), blur) * m
@@ -92,12 +94,25 @@ def person(st: Look, pose="idle", eyes="open", mouth="closed", look=(0.0, 0.0), 
         t.poly(P([(-74, 208), (-6, 350), (-30, 420), (-96, 300), (-122, 292), (-106, 240)]), _sk(st.top, 0.9), FINE, INK)
         t.poly(P([(74, 208), (6, 350), (30, 420), (96, 300), (122, 292), (106, 240)]), _sk(st.top, 0.82), FINE, INK)
         t.line(P([(0, 350), (0, 1000)]), INK, FINE)
+        t.line(P([(4, 350), (4, 1000)]), _sk(TOPC, 0.62), 1)
+        if st.top_style == "jacket": t.poly(P([(-6, 420), (8, 420), (8, 452), (-6, 452)]), (150, 150, 156), 1, INK)    # zipper pull
+        for s_ in ((-1, 1) if st.top_style == "jacket" else ()):
+            px = s_ * 70
+            t.poly(P([(px - 44, 470), (px + 44, 470), (px + 44, 560), (px - 44, 560)]), _sk(TOPC, 0.97), 1, INK)   # chest pocket
+            t.poly(P([(px - 48, 462), (px + 48, 462), (px + 46, 494), (px - 46, 494)]), _sk(TOPC, 0.9), 1, INK)    # flap
+            t.shadow(P([(px - 46, 494), (px + 46, 494), (px + 44, 506), (px - 44, 506)]), 120)
+            t.poly(P([(s_ * (sw - 70), 240), (s_ * (sw - 10), 262), (s_ * (sw - 16), 282), (s_ * (sw - 76), 258)]), _sk(TOPC, 0.88), 1, INK)   # shoulder strap
+            t.ell((X(s_ * (sw - 66) - 6), Y(246), X(s_ * (sw - 66) + 6), Y(258)), (150, 150, 156), 1, INK)
         if st.badge:
             t.poly(P([(-112, 380), (-80, 374), (-76, 414), (-94, 430), (-114, 414)]), (190, 192, 196), FINE, INK)
         if st.top_style == "coat":
             for k in range(3): t.ell((X(-10), Y(520 + k * 140), X(10), Y(538 + k * 140)), (40, 32, 26), 1, INK)
         t.smooth = True
     t.line(P([(-60, 760), (10, 800)]), INK, 1); t.line(P([(40, 860), (110, 840)]), INK, 1)  # body folds
+    t.poly(P([(-B["chest"] + 14, 400), (-B["chest"] + 30, 380), (-B["waist"] + 30, 680), (-B["waist"] + 16, 700)]), _sk(TOPC, 1.12), 0)   # lit edge
+    for (a_, b_) in (((-80, 600), (-20, 640)), ((30, 700), (90, 680)), ((-110, 860), (-40, 900))):
+        t.shadow(P([a_, (b_[0], b_[1]), (b_[0] + 6, b_[1] + 10), (a_[0] + 6, a_[1] + 12)]), 90)
+    t.shadow(P([(-62, 205), (62, 205), (40, 230), (0, 250), (-40, 230)]), 130)   # collar shadow on the chest
     def arm(s):
         pts = [(s * (sw - 26), 240), (s * (sw - 2), 256), (s * (B["dlt"] - 6), 290), (s * B["dlt"], 340), (s * B["eo"], 560), (s * B["wo"], 790),
                (s * B["wi"], 796), (s * B["ei"], 570), (s * B["pit"], 360)]
@@ -107,6 +122,9 @@ def person(st: Look, pose="idle", eyes="open", mouth="closed", look=(0.0, 0.0), 
         t.line(P([(s * (B["eo"] - 10), 620), (s * (B["eo"] - 6), 700)]), INK, 1)
         if s > 0: t.shadow(P([(s * B["dlt"], 340), (s * B["eo"], 560), (s * B["wo"], 790), (s * (B["wo"] - 18), 792), (s * (B["eo"] - 18), 560), (s * (B["dlt"] - 18), 340)]), 120)
         t.poly(P([(s * (B["wo"] + 2), 778), (s * (B["wi"] - 2), 784), (s * (B["wi"] - 2), 810), (s * (B["wo"] + 2), 806)]), _sk(TOPC, 0.85), FINE, INK)  # cuff
+        for k_ in range(4): t.line(P([(s * (B["wo"] - 6 - k_ * 10), 782), (s * (B["wo"] - 6 - k_ * 10), 804)]), _sk(TOPC, 0.65), 1)
+        t.shadow(P([(s * B["pit"], 360), (s * (B["pit"] + 22), 380), (s * (B["ei"] + 16), 570), (s * B["ei"], 570)]), 110)   # inner arm
+        t.line(P([(s * (B["eo"] - 6), 420), (s * (B["eo"] - 16), 480)]), INK, 1); t.line(P([(s * (B["ei"] + 6), 660), (s * (B["ei"] + 20), 720)]), INK, 1)
         hand_down(X(s * (B["wo"] + B["wi"]) / 2), Y(850), s, 0.95 if f else 1.08)
     # ---------------- neck + collarbones
     nw = 44 if f else 60
@@ -125,13 +143,21 @@ def person(st: Look, pose="idle", eyes="open", mouth="closed", look=(0.0, 0.0), 
     t.poly(P(head), sk, LINE, INK)
     if not f:
         t.line(P([(-96, 104), (-60, 136)]), _sk(sk, 0.75), 1); t.line(P([(96, 104), (60, 136)]), _sk(sk, 0.75), 1)  # jaw angle
+    # ---------------- face form (crisp cel shapes, light from the upper left)
+    t.shadow(P([(96, -124), (112, -60), (116, -10), (108, 50), (90, 100), (58, 140), (22, 158), (34, 136), (62, 96), (80, 44), (84, -10), (78, -70)]), 105)   # far cheek + jaw
+    t.shadow(P([(-40, 150), (0, 162), (40, 150), (24, 140), (0, 146), (-24, 140)]), 90)   # under the chin
+    t.poly(P([(-78, 14), (-60, 4), (-46, 18), (-64, 30)]), _sk(sk, 1.06) if sum(sk) < 690 else sk, 0)   # cheek highlight
+    t.line(P([(60, 30), (74, 60), (68, 90)]), _sk(sk, 0.82), 1)   # cheekbone contour
     # ---------------- eyes (the signature look)
     lx, ly = look
     for s in (-1, 1):
         ex, ey = s * 52, -6
         # dark tired ring / socket
-        t.ell((X(ex - 44), Y(ey - 30), X(ex + 44), Y(ey + 36)), _sk(sk, 0.86), 0)
-        t.arc((X(ex - 36), Y(ey - 4), X(ex + 36), Y(ey + 40)), 20, 160, _sk(sk, 0.62), 1)
+        if st.tired or st.monster:
+            t.ell((X(ex - 44), Y(ey - 30), X(ex + 44), Y(ey + 36)), _sk(sk, 0.86), 0)
+            t.arc((X(ex - 36), Y(ey - 4), X(ex + 36), Y(ey + 40)), 20, 160, _sk(sk, 0.62), 1)
+        else:
+            t.arc((X(ex - 30), Y(ey + 4), X(ex + 30), Y(ey + 30)), 30, 150, _sk(sk, 0.8), 1)   # soft lower-lid line only
         if st.monster and eyes != "closed":
             t.ell((X(ex - 40), Y(ey - 30), X(ex + 40), Y(ey + 30)), (8, 8, 10), FINE, INK); t.ell((X(ex - 18), Y(ey - 18), X(ex - 8), Y(ey - 8)), (220, 226, 230), 0); continue
         if eyes == "closed":
@@ -143,7 +169,7 @@ def person(st: Look, pose="idle", eyes="open", mouth="closed", look=(0.0, 0.0), 
         t.ell((X(px - pr), Y(py - pr), X(px + pr), Y(py + pr)), (16, 14, 16), 0)
         t.ell((X(px - 2), Y(py - 5), X(px + 3), Y(py)), (250, 250, 250), 0)
         if eyes in ("half", "down"):
-            t.poly(P([(ex - 40, ey + top - 30), (ex + 40, ey + top - 30), (ex + 40, ey + top + 10), (ex - 40, ey + top + 10)]), _sk(sk, 0.86), 0)
+            t.poly(P([(ex - 40, ey + top - 30), (ex + 40, ey + top - 30), (ex + 40, ey + top + 10), (ex - 40, ey + top + 10)]), _sk(sk, 0.86) if (st.tired or st.monster) else sk, 0)
             t.line(P([(ex - 37, ey + top + 9), (ex, ey + top + 4), (ex + 37, ey + top + 9)]), INK, LINE)
         else:
             t.line(P([(ex - 40, ey + 3), (ex - 14, ey + top - 1), (ex + 16, ey + top - 2), (ex + 40, ey)]), INK, LINE + 1)  # heavy upper lid
@@ -160,6 +186,8 @@ def person(st: Look, pose="idle", eyes="open", mouth="closed", look=(0.0, 0.0), 
     t.line(P([(6, 66), (18, 68), (26, 60), (22, 50)]), INK, FINE)
     t.line(P([(-6, 64), (0, 67), (6, 66)]), _sk(sk, 0.55), 1)
     t.shadow(P([(-20, 66), (0, 72), (20, 66), (0, 80)]), 110)
+    t.shadow(P([(4, 0), (14, 30), (22, 50), (12, 52), (6, 30)]), 90)   # side of the nose
+    t.shadow(P([(-16, 128), (0, 134), (16, 128), (0, 140)]), 90)       # under the lower lip
     # mouth
     my = 104; lip = st.lips if f else _sk(sk, 0.72)
     if st.monster or mouth == "grin":
@@ -196,45 +224,79 @@ def person(st: Look, pose="idle", eyes="open", mouth="closed", look=(0.0, 0.0), 
         for k in range(2): t.line(P([(-50, -98 - k * 14), (50, -98 - k * 14)]), _sk(sk, 0.78), 1)
     if st.mustache:
         t.poly(P([(-46, my - 10), (-20, my - 30), (0, my - 24), (20, my - 30), (46, my - 10), (24, my - 16), (0, my - 14), (-24, my - 16)]), st.mustache, 1, INK)
-    # ---------------- hair (front)
+    # ---------------- hair (front): grows from the scalp - follows the skull, thin line where it meets skin,
+    # strands flow from the part, sheen across the crown, side hair falls over the ears
     hc, hd = st.hair, _sk(st.hair, 0.6)
+    hl = tuple(min(255, int(v * 1.5) + 22) for v in st.hair)   # sheen
+    from toonkit import chaikin as _ch
+    HAIR_POLY = []
+    def strands(part, ends, w=1):
+        """strand lines from the part, clipped to the hair shape so they never cross the face"""
+        lay = Image.new("RGBA", t.im.size, (0, 0, 0, 0)); ld = ImageDraw.Draw(lay)
+        for (ex, ey) in ends:
+            sx = 1 if ex >= part[0] else -1
+            mx, my = part[0] + (ex - part[0]) * 0.55 + sx * 26, part[1] + (ey - part[1]) * 0.35
+            pts = _ch(P([part, (mx, my), (ex, ey)]), 2, closed=False)
+            ld.line([(x * 2, y * 2) for x, y in pts], fill=hd + (255,), width=w * 2, joint="curve")
+        mk = Image.new("L", t.im.size, 0); ImageDraw.Draw(mk).polygon([(x * 2, y * 2) for x, y in _ch(P(HAIR_POLY[-1]), 2)], fill=255)
+        t.im.paste(lay, (0, 0), Image.composite(lay.getchannel("A"), Image.new("L", t.im.size, 0), mk))
     if st.hair_style == "bob":
-        front = [(-132, 90), (-140, -40), (-124, -150), (-70, -210), (10, -224), (90, -206), (136, -150), (146, -40), (138, 90), (112, 96), (114, -40), (100, -110), (60, -132), (20, -120), (-12, -140), (-52, -118), (-96, -112), (-110, -40), (-106, 96)]
-        t.poly(P(front), hc, LINE, INK)
-        for k in range(7): t.line(P([(-100 + k * 32, -190 + abs(k - 3) * 6), (-112 + k * 38, -120 + (k % 2) * 10)]), hd, 1)
-        for s in (-1, 1): t.line(P([(s * 124, -60), (s * 130, 20), (s * 122, 80)]), hd, 1)
-        if st.hair_streak: t.poly(P([(-40, -206), (-10, -214), (-36, -128), (-70, -116), (-62, -170)]), st.hair_streak, 1, INK)
-        t.shadow(P([(-104, -112), (104, -112), (100, -94), (0, -88), (-100, -94)]), 90)
+        part = (-24, -214)
+        outer = [(-134, 96), (-140, -30), (-128, -140), (-84, -198), (-24, -220), (40, -216), (98, -190), (134, -134), (146, -30), (140, 96)]
+        # hairline: side hair over the ears, bangs sweeping from the part across the forehead in tapered clumps
+        inner = [(112, 100), (114, 0), (112, -44), (96, -62), (70, -70), (40, -82), (10, -96), (-20, -110), (-50, -104), (-80, -96), (-100, -74), (-108, -20), (-108, 100)]
+        t.poly(P(outer + inner), hc, 0); HAIR_POLY.append(outer + inner)
+        t.line(P(outer), INK, LINE)                      # outer silhouette: normal line
+        t.line(P(inner + [outer[0]]), INK, FINE - 1 if FINE > 1 else 1)   # where hair meets skin: thin line
+        t.line(P([outer[-1], inner[0]]), INK, LINE)
+        t.line(P([(-120, -150), (-70, -196), (0, -210), (60, -200)]), hl, 6)      # sheen on the crown
+        t.line(P([(-110, -126), (-60, -176), (-10, -190)]), hl, 3)
+        strands(part, [(-124, 60), (-112, -20), (-90, -86), (-50, -110), (20, -96), (70, -76), (110, -50), (130, 20), (134, 90)])
+        t.line(P([(-118, 20), (-120, 90)]), hd, 1); t.line(P([(126, 10), (128, 88)]), hd, 1)
+        t.shadow(P([(112, 100), (114, 0), (112, -44), (130, -30), (140, 96)]), 120)   # far side of the hair in shadow
+        if st.hair_streak: t.poly(P([(-30, -214), (-6, -216), (-20, -150), (-40, -98), (-60, -88), (-50, -150)]), st.hair_streak, 1, hd)
+        t.shadow(P([(-100, -74), (-80, -96), (-50, -104), (-20, -110), (10, -96), (40, -82), (70, -70), (96, -62), (112, -44), (106, -36), (70, -58), (40, -70), (10, -84), (-20, -98), (-50, -92), (-80, -84), (-98, -62)]), 60)
     elif st.hair_style == "long":
-        cap = [(-126, -40), (-132, -130), (-96, -196), (-30, -222), (40, -220), (100, -192), (134, -130), (128, -40), (110, -100), (70, -136), (20, -120), (-8, -150), (-40, -118), (-84, -128), (-112, -96)]
-        t.poly(P(cap), hc, LINE, INK)
-        for s_ in (-1, 1):
-            curtain = [(s_ * 108, -110), (s_ * 140, -40), (s_ * 150, 120), (s_ * 160, 300), (s_ * 120, 312), (s_ * 112, 160), (s_ * 104, 40), (s_ * 96, -60)]
-            t.poly(P(curtain), hc, LINE, INK)
-            for k in range(3): t.line(P([(s_ * (112 + k * 12), -60 + k * 20), (s_ * (124 + k * 10), 120), (s_ * (126 + k * 10), 290)]), hd, 1)
-        for k in range(6): t.line(P([(-90 + k * 36, -200 + abs(k - 2.5) * 8), (-96 + k * 40, -130)]), hd, 1)
-        t.shadow(P([(-100, -112), (100, -112), (96, -96), (0, -104), (-96, -96)]), 80)
+        part = (0, -218)
+        outer = [(-170, 310), (-158, 120), (-146, -40), (-132, -140), (-84, -200), (0, -222), (84, -200), (132, -140), (146, -40), (158, 120), (170, 310)]
+        inner = [(126, 300), (118, 140), (112, 20), (110, -50), (90, -80), (60, -96), (28, -110), (6, -126), (-6, -126), (-28, -110), (-60, -96), (-90, -80), (-110, -50), (-112, 20), (-118, 140), (-126, 300)]
+        t.poly(P(outer + inner), hc, 0); HAIR_POLY.append(outer + inner)
+        t.line(P(outer), INK, LINE); t.line(P(inner), INK, 1)
+        t.line(P([outer[-1], inner[0]]), INK, LINE); t.line(P([inner[-1], outer[0]]), INK, LINE)
+        t.line(P([(-110, -150), (-50, -196), (0, -206)]), hl, 6); t.line(P([(110, -150), (50, -196), (0, -206)]), hl, 6)
+        strands(part, [(-140, 260), (-128, 120), (-110, -40), (-60, -100), (60, -100), (110, -40), (128, 120), (140, 260)])
+        for s_ in (-1, 1): t.line(P([(s_ * 136, 40), (s_ * 146, 160), (s_ * 150, 290)]), hd, 1)
+        t.shadow(P([(-110, -50), (-60, -96), (-6, -126), (6, -126), (60, -96), (110, -50), (104, -36), (60, -84), (0, -112), (-60, -84), (-104, -36)]), 60)
     elif st.hair_style == "messy":
-        front = [(-120, -20), (-134, -110), (-100, -190), (-30, -226), (50, -222), (120, -186), (140, -100), (124, -20), (112, -80), (84, -100), (60, -70), (40, -110), (6, -80), (-20, -118), (-52, -80), (-80, -110), (-104, -70)]
-        t.poly(P(front), hc, LINE, INK)
-        for k in range(8): t.line(P([(-110 + k * 30, -200 + abs(k - 4) * 8), (-104 + k * 30, -120)]), hd, 1)
-        t.shadow(P([(-110, -100), (120, -100), (110, -60), (-110, -60)]), 110)
+        part = (20, -214)
+        outer = [(-118, 0), (-130, -100), (-110, -170), (-60, -212), (10, -226), (80, -214), (124, -172), (140, -100), (126, 0)]
+        inner = [(112, -10), (110, -60), (94, -72), (80, -60), (66, -84), (44, -70), (24, -92), (2, -72), (-20, -92), (-44, -70), (-66, -86), (-88, -66), (-104, -72), (-108, -10)]
+        t.poly(P(outer + inner), hc, 0); HAIR_POLY.append(outer + inner)
+        t.line(P(outer), INK, LINE); t.line(P(inner + [outer[0]]), INK, 1); t.line(P([outer[-1], inner[0]]), INK, LINE)
+        pass
+        t.line(P([(-100, -150), (-40, -196), (30, -204)]), hl, 5)
+        strands(part, [(-110, -20), (-90, -70), (-50, -76), (0, -76), (50, -76), (92, -70), (118, -20)])
+        t.shadow(P([(-104, -72), (-66, -86), (-20, -92), (24, -92), (66, -84), (110, -60), (108, -50), (66, -72), (24, -78), (-20, -80), (-66, -74), (-104, -60)]), 60)
     elif st.hair_style in ("short", "bald_cap"):
         if st.cap:
             for s in (-1, 1): t.poly(P([(s * 112, -100), (s * 124, -30), (s * 112, 20), (s * 104, -40)]), hc, 1, INK)
-            t.poly(P([(-126, -96), (-116, -180), (-50, -226), (50, -226), (116, -180), (126, -96)]), st.cap, LINE, INK)
-            t.poly(P([(-132, -104), (132, -104), (156, -74), (-156, -74)]), _sk(st.cap, 0.7), LINE, INK)
-            t.shadow(P([(-120, -74), (120, -74), (110, -30), (-110, -30)]), 150)
+            t.poly(P([(-126, -80), (-116, -170), (-50, -220), (50, -220), (116, -170), (126, -80)]), st.cap, LINE, INK)
+            t.poly(P([(-132, -88), (132, -88), (156, -62), (-156, -62)]), _sk(st.cap, 0.7), LINE, INK)
+            t.shadow(P([(-116, -62), (116, -62), (110, -50), (-110, -50)]), 80)
         else:
-            t.poly(P([(-118, -40), (-126, -120), (-90, -190), (0, -214), (90, -190), (126, -120), (118, -40), (108, -110), (60, -140), (0, -130), (-60, -140), (-108, -110)]), hc, LINE, INK)
+            outer = [(-118, -20), (-128, -120), (-94, -186), (0, -212), (94, -186), (128, -120), (118, -20)]
+            inner = [(108, -30), (106, -78), (66, -96), (30, -90), (0, -98), (-30, -90), (-66, -96), (-106, -78), (-108, -30)]
+            t.poly(P(outer + inner), hc, 0); HAIR_POLY.append(outer + inner); t.line(P(outer), INK, LINE); t.line(P(inner + [outer[0]]), INK, 1); t.line(P([outer[-1], inner[0]]), INK, LINE)
+            t.line(P([(-90, -160), (-30, -196), (30, -198)]), hl, 4)
+            strands((0, -206), [(-100, -60), (-60, -92), (0, -94), (60, -92), (100, -60)])
     # ---------------- arms / hands by pose
     def hand(x, y, s=1, size=1.0, curl=0.0): _hand(x, y, size * 1.15, 0, -s)
     if pose not in ("scared",): arm(-1)
     if pose not in ("phone", "scared", "flash"): arm(1)
     if pose == "phone":
         t.poly(P([(sw - 20, 240), (B["dlt"], 340), (B["dlt"] - 10, 520), (sw - 60, 480), (130, 120), (170, 60), (sw - 30, 230)]), st.top, LINE, INK)
-        hand(X(160), Y(40), -1, 1.0)
-        t.smooth = False; t.poly(P([(112, -40), (146, -48), (150, 30), (118, 40)]), (30, 30, 34), FINE, INK); t.smooth = True
+        t.smooth = False; t.poly(P([(104, -76), (150, -84), (160, 64), (114, 72)]), (30, 30, 34), FINE, INK); t.line(P([(110, -68), (146, -74)]), (70, 70, 76), 2); t.smooth = True
+        hand(X(166), Y(40), -1, 1.0)
     elif pose == "hand_cheek":
         t.poly(P([(-sw + 20, 240), (-B["dlt"], 340), (-B["dlt"] + 10, 520), (-sw + 60, 480), (-110, 200), (-70, 140), (-sw + 30, 230)]), st.top, LINE, INK)
         hand(X(-86), Y(150), 1, 1.0)
