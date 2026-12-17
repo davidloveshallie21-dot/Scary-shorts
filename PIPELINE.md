@@ -1,9 +1,20 @@
 # Night Shift Tales – daily Short pipeline
 
+## OFFICIAL STYLE (owner approved 2026-12-17) — use for EVERY video (both Shorts and the long video)
+The owner approved the "realtoon" look after a long review (preview: Tank Zero scenes). It replaces the older `ep004-cartoon` look below.
+Code lives in `pipeline/long001/`: copy `realtoon.py`, `rt2.py`, `toonfx.py`, `props.py`, `toonkit.py`, `mix.py`, `make_vo3.py` into the new episode folder
+(`long001/long1.py` shows how they are wired: `IN()`/`WA()` place `realtoon.person()` sprites by head center, `X.put_actor` breathing, `X.blink_eyes`, `SPEECH.mouth` lip-sync, `X.dof`, `X.caustics`/`X.dust`, `X.bloom`, `X.film`, `X.moody`).
+For the vertical Shorts, keep `W, H = 1080, 1920` in toonkit.py (realtoon sprites are resolution independent); everything else is the same.
+- **Characters**: `realtoon.person(Look(...), pose, eyes, mouth, look, brows)` — curved outlines, defined faces (almond eyes with heavy lids, shaped nose, colored lips for women), hair that grows from the head (thin line at the hairline, strands from the part, sheen), body definition (shoulders, arms with elbows and cuffs, chest form, waist/hips), crisp hand-placed cel shadows (light from upper left), clothing details (pockets, seams, straps, folds), smooth hands (no lines across fingers). Raised-arm poses (`phone`, `scared`, `hand_cheek`, `flash`) use full bent arms — never stick arms.
+- **NO dark circles around the eyes** (`Look(tired=False)` default). Use `tired=True` only for a deliberately creepy/haunted moment; the monster variant (`monster=True`) has black eyes.
+- **INCLUSIVE CASTING (owner rule)**: every episode's characters must differ in skin tone (`realtoon.SKIN_TONES`, use several, light to dark), body type (`build=` slim | average | athletic | buff | curvy | heavy, plus `chest_k`, `hip_k`, `shoulder_k`) — never a cast of only skinny people — and vary gender, age (`age=`), and hair (`hair_style`, `HAIR_COLORS`). Each character gets their own defining features. Men: broader shoulders, thicker neck, squarer jaw; women: narrower shoulders, chest form, waist and hips. Keep it tasteful (characters are clothed; no sexualized framing).
+- **Backgrounds and props are detailed**, never placeholder shapes: real framed pictures (e.g. a sepia photo), pleated lamps, curtains, shelves with books, clocks, wallpaper/wainscot texture (`props.build_home` is the example). Fish/animals are drawn properly (`props.fish`: curved body, fins, belly, gills, eyes, markings) and swim head-first.
+- Mood: muted colors with one soft pool of light (`X.moody`), film grade, set texture (`X.enrich_set`). Check a contact sheet of stills from every scene before rendering and fix anything off-frame, captions over faces, stick arms or placeholder props.
+
 ## LONG-FORM VIDEO (from 2026-12-17, owner request) — separate from the two daily Shorts
 A third daily run (starts 5:47 PM ET, ready ~8 PM ET) makes ONE regular, horizontal YouTube video of 15+ minutes. It does NOT change the two daily Shorts in any way.
 - Standalone story each day (not chapters of the Shorts), new premise/character/creature/setting not used in EPISODES.md or LONG.md; same cartoon style, same narrator (Kokoro am_michael).
-- 1920x1080 landscape, 30fps, 15:00-20:00 long (never under 15:00). Use a landscape copy of the toolkit (`pipeline/long<NNN>/`, toonkit with W, H = 1920, 1080; captions lower-center, below faces; sets drawn wide).
+- 1920x1080 landscape, 30fps, 15:00-20:00 long (never under 15:00). Copy `pipeline/long001/` (landscape toolkit in the OFFICIAL STYLE: toonkit with W, H = 1920, 1080, captions lower-center below faces, sets drawn wide, `encode_par` renders chunks in 2 processes; run `python3 longN.py audio` alone first — the 16-min mix needs ~3 GB).
 - Plan it as 5-6 acts of ~3 min (~2,000-2,500 words narration), 10-14 sets reused with different lighting/camera, 150+ shots (new shot or camera move every 4-7 s), the main character on screen with expressions, 3-4 scares spread through the story, sound design with mix.py, an intro title card and an end card.
 - Render in scene chunks (encode() already does this); expect ~90-120 min on 2 cores. Encode at crf 23, keep the file under 2 GB.
 - The file is too big for the repo (GitHub's 100 MB limit): upload it as an asset of a GitHub Release tagged long<NNN>, and commit only the pipeline folder (no video). Never auto-upload it to YouTube (Windsor.ai's daily upload is used by the 4 PM Short); the owner posts it by hand.
@@ -19,7 +30,7 @@ Longer stories need more scenes and more visual change: a new shot or camera mov
 - Do NOT always put the scare at the end. Vary the structure: an early jump scare in the first 10 seconds then a slow-burn ending; a fake-out scare mid-story then the real one; a quiet, unsettling ending with no jump scare at all; two scares; a final twist that is creepy rather than loud. Don't use the same structure two episodes in a row, and note the structure used in EPISODES.md.
 - Vary settings, creatures, color palettes and endings (not always "Follow for Part N").
 
-## CURRENT STYLE (from episode 4 on): cartoon 2D animation — use `pipeline/ep004-cartoon/`
+## OLDER STYLE (episodes 4-6, replaced by the OFFICIAL STYLE above): cartoon 2D animation — `pipeline/ep004-cartoon/`
 The owner wants the look of animated horror-story channels: semi-realistic 2D cartoon art with thin ink outlines,
 flat colors + cel shading, muted purple-gray night grade, detailed interior sets, the main character ON SCREEN,
 and plain white subtitle captions in a dark box (not the yellow word-by-word captions).

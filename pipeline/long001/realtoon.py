@@ -367,3 +367,10 @@ def person(st: Look, pose="idle", eyes="open", mouth="closed", look=(0.0, 0.0), 
         t.ell((X(B["dlt"] + 250), Y(506), X(B["dlt"] + 296), Y(580)), (236, 230, 196), FINE, INK)
         _hand(X(B["dlt"] + 150), Y(590), 1.0, -80, 1)
     return t.finish()
+
+# ---------------------------------------------------------------- casting helpers (owner rule: every cast is diverse)
+SKIN_TONES = {  # light -> deep; pick DIFFERENT tones for the characters in an episode
+    "porcelain": (236, 214, 198), "fair": (222, 198, 180), "light": (214, 186, 160), "olive": (200, 170, 136), "tan": (186, 148, 112),
+    "brown": (160, 116, 84), "deep_brown": (122, 84, 60), "dark": (92, 62, 46)}
+HAIR_COLORS = {"black": (28, 24, 26), "dark_brown": (52, 36, 28), "brown": (96, 62, 40), "auburn": (120, 54, 36), "blonde": (200, 168, 108), "gray": (170, 168, 164), "white": (222, 220, 214)}
+BUILDS = ("slim", "average", "athletic", "buff", "curvy", "heavy")
