@@ -11,7 +11,7 @@ long002-thumbnail.jpg (1280x720, "MY SEAT WAS SAVED")
 DESCRIPTION
 Maya Brooks has spent six years proving that ghosts are fake. Then a letter arrives from the most famous medium in the state, addressed to a name Maya has never used: "Come to thirteen Hollow Street, Friday, at midnight. Your chair is ready."
 
-There are six chairs at the séance table. One of them always stays empty… for whoever comes.
+There are five chairs at the séance table. One of them always stays empty… for whoever comes.
 
 Dread Archive, File #002: The Empty Chair, an original animated horror story.
 
@@ -22,17 +22,17 @@ CHAPTERS
 0:18 The skeptic
 1:10 The letter
 1:59 13 Hollow Street
-3:03 Six chairs
+3:03 Five chairs
 4:22 The séance
 5:30 M-A-Y-A
 6:06 The footage
-6:59 Ruth's confession
-8:07 The candles go out
-9:11 The melting portraits
-10:08 The nursery
-11:02 The last candle
-13:25 The morning after
-14:53 The second chair
+7:03 Ruth's confession
+8:11 The candles go out
+9:15 The melting portraits
+10:12 The nursery
+11:06 The last candle
+13:29 The morning after
+15:02 The second chair
 
 Previous file: #001 The Visitor at Tank Zero
 New animated horror stories every week · Shorts daily.
