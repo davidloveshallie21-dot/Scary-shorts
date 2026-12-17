@@ -88,14 +88,6 @@ c = Canvas(W, H)
 c.shape([(0, 0), (W, 0), (W, H), (0, H)], (22, 20, 24), 0, smooth=False)
 shelves(c, W, H, -60, W + 520)
 c.shape([(0, H - 120), (W, H - 120), (W, H), (0, H)], (30, 24, 22), 2, smooth=False)
-# an open drawer, lower left of the safe area, something pale holding its edge from inside
-dx, dy = 150, 700
-c.shape([(dx, dy), (dx + 300, dy), (dx + 330, dy + 120), (dx - 30, dy + 120)], (92, 70, 52), 2.4, smooth=False)
-c.shape([(dx + 10, dy + 10), (dx + 290, dy + 10), (dx + 280, dy + 40), (dx + 20, dy + 40)], (14, 12, 14), 1.4, smooth=False)
-for k in range(4):   # papers + photos spilling
-    x = dx + 40 + k * 60; c.shape([(x, dy - 40 + k * 6), (x + 70, dy - 52 + k * 6), (x + 78, dy + 20), (x + 8, dy + 30)], (226, 218, 198) if k % 2 else (190, 182, 166), 1.6, smooth=False)
-for f_ in range(4):  # pale fingers curling over the drawer front
-    x = dx + 110 + f_ * 26; c.shape([(x, dy + 30), (x + 18, dy + 26), (x + 20, dy + 62), (x + 10, dy + 74), (x + 2, dy + 64)], (204, 210, 200), 1.6)
 rgb = (np.array(c.im.resize((W, H), Image.LANCZOS))[..., :3].astype(np.float32) * 0.5)
 cf = Canvas(W, H); fl, eyes = archivist(cf, 1770, 640, 1.18)
 fa = np.array(cf.im.resize((W, H), Image.LANCZOS)).astype(np.float32); fm = fa[..., 3:] / 255
