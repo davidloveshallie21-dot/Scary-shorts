@@ -27,7 +27,7 @@ Good stories take real work, and keeping them fresh takes even more. Outline fir
 
 ## CHANNEL = DREAD ARCHIVE (owner, 2026-12-17)
 - Title cards say `DREAD ARCHIVE  ·  FILE #NNN` (long videos numbered in LONG.md order; Tank Zero = #001, The Empty Chair = #002). End cards say DREAD ARCHIVE plus a one-line question for the comments. Never "Night Shift Tales" again. Branding art: `pipeline/branding/brand.py`.
-- Long videos: 15 min is fine for now; the owner may ask for 20-25 min later.
+- LENGTH (owner, 2026-12-17): from long003 on, every long video is 25-35 minutes (about 4,000-5,500 narrated words, ~280-380 lines). Plan the outline with more escalations and a mid-video twist so the length is earned, not padded.
 - Don't run heavy image jobs while a long render is running (a render died once, likely out of memory).
 
 ## THUMBNAILS & GROWTH (owner analytics review, 2026-12-17) — audience is 25-34, 71% male, 76% US
