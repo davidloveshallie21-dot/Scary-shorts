@@ -155,3 +155,22 @@ def _scare(self, s, kind, g=0.6):
     if kind == "silence_click":   # duck everything else to near silence around the click
         a, b = int(max(0, s - 0.9) * SR), int(min(self.dur, s + 0.15) * SR); self.L[a:b] *= 0.05; self.R[a:b] *= 0.05
 Mix.scare = _scare
+
+# ---- added for long002 (The Empty Chair)
+def _scare_v2(kind, rng=None):
+    r = rng or np.random.default_rng(11)
+    def bp(x, lo, hi): return sosfilt(butter(2, [lo, hi], "bandpass", fs=SR, output="sos"), x)
+    if kind == "wax_shriek":   # sizzle (water on a flame) rising into a thin squeal
+        n, k = _seg(2.2); siz = bp(r.normal(0, 1, n), 3000, 9000) * (0.6 + 0.4 * (r.random(n) > 0.97)) * np.exp(-k * 0.8)
+        f = 500 + 1900 * (1 - np.exp(-k * 2.2)); sq = np.sin(np.cumsum(2 * np.pi * f / SR)) * np.minimum(1, k * 3) * np.exp(-np.maximum(0, k - 1.2) * 3)
+        return 0.7 * siz + 0.5 * np.tanh(2 * sq)
+    if kind == "chair_drag":   # heavy wooden chair scraping slowly across floorboards
+        n, k = _seg(2.6); stick = (np.sin(2 * np.pi * 7 * k) > 0.2).astype(float)
+        x = bp(r.normal(0, 1, n), 120, 900) * stick + 0.4 * bp(np.sign(np.sin(2 * np.pi * (90 + 20 * np.sin(2 * np.pi * 1.3 * k)) * k)), 100, 1400) * stick
+        return x * np.sin(np.pi * k / k[-1]) ** 0.5
+    return None
+_old_scare_sound = scare_sound
+def scare_sound(kind, rng=None):
+    v = _scare_v2(kind, rng)
+    return v if v is not None else _old_scare_sound(kind, rng)
+SCARES = SCARES + ("wax_shriek", "chair_drag")

@@ -1,6 +1,7 @@
 # Night Shift Tales – daily Short pipeline
 
 ## OFFICIAL STYLE (owner approved 2026-12-17) — use for EVERY video (both Shorts and the long video)
+- (owner, 2026-12-17) Keep body definition but NEVER dramatic: chest forms on curvy women are soft (no ink outline, faint highlight), "curvy" is only slightly fuller hips and chest — never so wide that it pushes the arms out (no pinched waist / stretched torso). Long hair falls onto the shoulders and ends in uneven clumps (never flat panels stuck to the head). Caps must meet the brim with no skin gap. All of this is in `pipeline/shared/realtoon.py`; don't change other builds.
 The owner approved the "realtoon" look after a long review (preview: Tank Zero scenes). It replaces the older `ep004-cartoon` look below.
 Master code lives in `pipeline/shared/` (keep it up to date): copy `realtoon.py`, `rt2.py`, `toonfx.py`, `props.py`, `entities.py`, `toonkit.py`, `mix.py`, `make_vo3.py` into the new episode folder
 (`long001/long1.py` shows how they are wired: `IN()`/`WA()` place `realtoon.person()` sprites by head center, `X.put_actor` breathing, `X.blink_eyes`, `SPEECH.mouth` lip-sync, `X.dof`, `X.caustics`/`X.dust`, `X.bloom`, `X.film`, `X.moody`).
@@ -23,6 +24,13 @@ Good stories take real work, and keeping them fresh takes even more. Outline fir
 - **Anti-repetition checklist** — before writing, read EPISODES.md and LONG.md and make the new story differ from the last 5 entries in: premise, setting type, job/role, the threat/creature, subgenre, POV, structure and ending. Note the subgenre + main tropes in the log row so the next run can check them.
 - **Overused so far — avoid for a while**: lone night-shift worker (every story so far), a list of rules / warning card, a phone call that explains the lore, a mimic or copy of the hero, a sealed/forbidden room or machine, "the old guard knew all along". Vary the jobs and situations: not every protagonist is at work at night (students, families, travellers, kids at a sleepover, a new homeowner, a priest, a babysitter, a hiker, a medium, a moving crew...).
 - Shorts (70-90 s) need ONE strong idea and a sharp ending; long videos (15-20 min) need a full arc with acts, a cast of 2-5 distinct characters, and at least one genuine surprise.
+
+## THUMBNAILS & GROWTH (owner analytics review, 2026-12-17) — audience is 25-34, 71% male, 76% US
+- EVERY long video ships with a custom 1280x720 thumbnail (copy `pipeline/long002/thumb.py`): the lead's scared face big on one side, the creature clearly visible (never covered by text), 2-4 heavy words (Anton font) that don't repeat the title. Never reuse the channel banner as a thumbnail.
+- Titles: curiosity over labels ("She Set a Place for Me at a Séance… I Wasn't Invited"), keep "Animated Horror Story" at the end if room.
+- Shorts: open on the scariest frame/line in the first second with bold on-screen text; make the last shot loop into the first.
+- Cut 2-3 teaser Shorts from each long video and tell the owner to set the long video as each Short's "Related video".
+- End every video with a one-line question for comments, and suggest a pinned comment with the same question.
 
 ## LONG-FORM VIDEO (from 2026-12-17, owner request) — separate from the two daily Shorts
 A third daily run (starts 5:47 PM ET, ready ~8 PM ET) makes ONE regular, horizontal YouTube video of 15+ minutes. It does NOT change the two daily Shorts in any way.

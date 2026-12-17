@@ -18,6 +18,7 @@ Prefer things never used before; reuse only an entry that hasn't appeared in the
 | porcelain | `porcelain(crack)` | doll face that cracks open onto darkness | — | — |
 | horned | `horned(glow)` | goat skull, tattered robe, burning invented sigil | — | — |
 | many eyes | `many_eyes(opened)` | gaunt; eyes open across the skin one after another | — | — |
+| the Guest | long002 `long2art.guest(face)` | a tall figure of living candle wax: sliding face, flame eyes, burning wicks for hair, stained lace shawl; grows stronger as candles die | long002 | long002 |
 
 ## Scare sounds
 | name | what it sounds like | first used | last used |
@@ -35,3 +36,5 @@ Prefer things never used before; reuse only an entry that hasn't appeared in the
 | wail | bending ghostly wail | — | — |
 | creak_slam | door creak then slam | — | — |
 | silence_click | everything drops out, one tiny click | — | — |
+| wax_shriek | sizzle like water on a flame rising into a thin squeal | long002 | long002 |
+| chair_drag | heavy wooden chair scraping slowly across floorboards | long002 | long002 |
