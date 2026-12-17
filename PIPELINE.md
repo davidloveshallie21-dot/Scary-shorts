@@ -25,6 +25,14 @@ Good stories take real work, and keeping them fresh takes even more. Outline fir
 - **Overused so far — avoid for a while**: lone night-shift worker (every story so far), a list of rules / warning card, a phone call that explains the lore, a mimic or copy of the hero, a sealed/forbidden room or machine, "the old guard knew all along". Vary the jobs and situations: not every protagonist is at work at night (students, families, travellers, kids at a sleepover, a new homeowner, a priest, a babysitter, a hiker, a medium, a moving crew...).
 - Shorts (70-90 s) need ONE strong idea and a sharp ending; long videos (15-20 min) need a full arc with acts, a cast of 2-5 distinct characters, and at least one genuine surprise.
 
+## LONG-VIDEO LOOK (owner, 2026-12-17) — build long videos the way the Shorts look. Overrides the long-video scheduled task where they differ.
+- Copy the toolkit from `pipeline/long002/` + `pipeline/shared/` (official realtoon style + `lowbody.py`), NOT an old ep folder. Channel is DREAD ARCHIVE (title card "DREAD ARCHIVE · FILE #NNN"), never "Night Shift Tales".
+- FRAMING: characters must be big in the frame, like the Shorts. Mostly medium shots (one or two people, head to knees or full body) and close-ups. Wide group shots only to establish a room, then cut in. Never leave four or five tiny people across the frame for long.
+- FEET: plan the story with people standing and moving, not only sitting at a table. Every standing, walking, entering, or arriving shot uses `lowbody.full_body` (with walk cycles), so characters have hips, legs and shoes.
+- LIGHT: keep scenes readable on a phone. Spooky, but faces and bodies always clearly visible. No long stretches lit only by a small flashlight circle; add moonlight/lamp fill.
+- QUALITY: `toonkit.encode_par` now uses crf 17 / preset medium / tune animation (about 4-8 Mbps). A 25-35 min video will be over the 400 MB file-send limit: deliver it through the owner's Google Drive connector if it's available; otherwise send the best version that fits under 400 MB and say so.
+- Make 2 vertical Shorts from each long video (best hook + a scare, 60-90 s, "full story on the channel" end card) and deliver them with it.
+
 ## CHANNEL = DREAD ARCHIVE (owner, 2026-12-17)
 - Title cards say `DREAD ARCHIVE  ·  FILE #NNN` (long videos numbered in LONG.md order; Tank Zero = #001, The Empty Chair = #002). End cards say DREAD ARCHIVE plus a one-line question for the comments. Never "Night Shift Tales" again. Branding art: `pipeline/branding/brand.py`.
 - LENGTH (owner, 2026-12-17): from long003 on, every long video is 25-35 minutes (about 4,000-5,500 narrated words, ~280-380 lines). Plan the outline with more escalations and a mid-video twist so the length is earned, not padded.
