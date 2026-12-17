@@ -87,3 +87,71 @@ class Mix:
         mx = np.stack([L + vo, R + vo], 1); mx = np.tanh(mx*1.1)/np.tanh(1.1); mx /= np.max(np.abs(mx))/0.92
         with wave.open(out, "wb") as w:
             w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((mx*32767).astype(np.int16).tobytes())
+
+# ---------------------------------------------------------------- scare sound library (owner: don't reuse the same screech)
+SCARES = ("violin_stab", "reverse_swell", "sub_drop", "metal_scrape", "choir", "static_burst", "bell_toll",
+          "breath_rush", "piano_cluster", "wail", "creak_slam", "silence_click")
+
+def _seg(dur): n = int(dur * SR); return n, np.arange(n) / SR
+
+def scare_sound(kind, rng=None):
+    """returns a mono numpy array (float) for one scare hit; the hit lands at 0.0 s unless noted (reverse_swell/breath_rush build UP to their end)"""
+    r = rng or np.random.default_rng(7)
+    def bp(x, lo, hi): return sosfilt(butter(2, [lo, hi], "bandpass", fs=SR, output="sos"), x)
+    if kind == "violin_stab":
+        n, k = _seg(1.6); x = 0
+        for f in (1244, 1318, 1760, 1864, 2489):
+            ph = np.cumsum(2 * np.pi * f * (1 + 0.004 * np.sin(2 * np.pi * 6 * k)) / SR); x = x + (2 * ((ph / (2 * np.pi)) % 1) - 1)
+        bow = 0.6 + 0.4 * np.abs(np.sin(2 * np.pi * 14 * k))
+        return np.tanh(1.4 * x / 5 * bow) * np.exp(-k * 1.6) * np.minimum(1, k * 200)
+    if kind == "reverse_swell":
+        n, k = _seg(2.2); x = bp(r.normal(0, 1, n), 1500, 9000) * 0.6 + 0.4 * np.sin(2 * np.pi * (200 + 400 * k) * k)
+        return x * (k / k[-1]) ** 3 * (k < k[-1] - 0.01)
+    if kind == "sub_drop":
+        n, k = _seg(2.4); f = 30 + 110 * np.exp(-k * 3)
+        return np.sin(np.cumsum(2 * np.pi * f / SR)) * np.exp(-k * 1.2) * 1.2 + 0.3 * bp(r.normal(0, 1, n), 40, 200) * np.exp(-k * 6)
+    if kind == "metal_scrape":
+        n, k = _seg(2.0); x = r.normal(0, 1, n) * (0.5 + 0.5 * np.sin(2 * np.pi * 9 * k) ** 2)
+        y = sum(bp(x, f * 0.98, f * 1.02) for f in (523, 1307, 2210, 3530)) * 3
+        return np.tanh(y) * np.minimum(1, k * 20) * np.exp(-k * 1.1)
+    if kind == "choir":
+        n, k = _seg(2.6); src = 0
+        for f in (147, 156, 220, 233):
+            ph = np.cumsum(2 * np.pi * f * (1 + 0.006 * np.sin(2 * np.pi * 5 * k + f)) / SR); src = src + (2 * ((ph / (2 * np.pi)) % 1) - 1)
+        y = bp(src, 650, 1150) + 0.7 * bp(src, 1100, 1300) + 0.4 * bp(src, 2400, 2800)   # "ah" formants
+        return y / 3 * np.minimum(1, k / 0.6) * np.exp(-np.maximum(0, k - 1.6) * 3)
+    if kind == "static_burst":
+        n, k = _seg(1.4); x = r.normal(0, 1, n)
+        gate = (np.floor(k * 22) % 3 != 1).astype(float); crush = np.round(x * 4) / 4
+        return crush * gate * np.exp(-k * 1.8) * 0.8 + 0.3 * np.sign(np.sin(2 * np.pi * 60 * k)) * np.exp(-k * 4)
+    if kind == "bell_toll":
+        n, k = _seg(4.0); f0 = 98
+        return sum(a * np.sin(2 * np.pi * f0 * m * k) * np.exp(-k * d) for a, m, d in ((1, 1, 0.6), (0.6, 2.76, 0.9), (0.4, 5.4, 1.4), (0.3, 8.9, 2.0), (0.5, 0.5, 0.4))) / 2
+    if kind == "breath_rush":
+        n, k = _seg(1.8); x = bp(r.normal(0, 1, n), 800, 5000) * (k / k[-1]) ** 2
+        return x * (1 + 0.5 * np.sin(2 * np.pi * 7 * k)) * (k < k[-1] - 0.02)
+    if kind == "piano_cluster":
+        n, k = _seg(3.0); x = 0
+        for f in (55, 58.3, 61.7, 82.4, 87.3, 110, 116.5):
+            x = x + sum(np.sin(2 * np.pi * f * h * k) / h for h in range(1, 7)) * np.exp(-k * (1.2 + f / 200))
+        return np.tanh(x / 4 * 1.5) * np.minimum(1, k * 400)
+    if kind == "wail":
+        n, k = _seg(2.4); f = 620 + 260 * np.sin(np.pi * k / 2.4) + 12 * np.sin(2 * np.pi * 5.5 * k)
+        return np.sin(np.cumsum(2 * np.pi * f / SR)) * np.sin(np.pi * k / 2.4) ** 1.5 * 0.7 + 0.15 * bp(r.normal(0, 1, n), 600, 2000) * np.sin(np.pi * k / 2.4)
+    if kind == "creak_slam":
+        n, k = _seg(2.2); f = 160 + 60 * np.sin(2 * np.pi * 0.8 * k)
+        creak = bp(np.sign(np.sin(np.cumsum(2 * np.pi * f / SR))) * (0.5 + 0.5 * np.sin(2 * np.pi * 11 * k)) ** 2, 150, 2500) * (k < 1.2) * np.sin(np.pi * np.minimum(k, 1.2) / 1.2)
+        slam = (r.normal(0, 1, n) * np.exp(-(k - 1.25).clip(0) * 25) + np.sin(2 * np.pi * 50 * k) * np.exp(-(k - 1.25).clip(0) * 6)) * (k >= 1.25)
+        return creak * 0.6 + slam
+    if kind == "silence_click":
+        n, k = _seg(0.4); return np.sin(2 * np.pi * 2400 * k) * np.exp(-k * 120) * 0.5
+    raise ValueError(kind)
+
+def _scare(self, s, kind, g=0.6):
+    """place a scare hit; for build-up sounds (reverse_swell, breath_rush) the END lands on s"""
+    x = scare_sound(kind, self.rng); x = x / (np.max(np.abs(x)) + 1e-9)
+    t0 = s - len(x) / SR if kind in ("reverse_swell", "breath_rush") else s
+    self.hit(max(0.0, t0), x.astype(np.float32), g)
+    if kind == "silence_click":   # duck everything else to near silence around the click
+        a, b = int(max(0, s - 0.9) * SR), int(min(self.dur, s + 0.15) * SR); self.L[a:b] *= 0.05; self.R[a:b] *= 0.05
+Mix.scare = _scare
