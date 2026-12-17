@@ -1,0 +1,344 @@
+"""Sound design toolkit: build a stereo bed, then duck it under narration."""
+import numpy as np, wave
+from scipy.signal import butter, sosfilt, oaconvolve
+SR = 48000
+
+class Mix:
+    def __init__(self, dur, seed=1):
+        self.N = int(SR * dur); self.t = (np.arange(self.N) / SR).astype(np.float32); self.L = np.zeros(self.N, np.float32); self.R = np.zeros(self.N, np.float32)
+        self.rng = np.random.default_rng(seed); self.dur = dur
+    def noise(self, n=None): return self.rng.standard_normal(n or self.N, dtype=np.float32)
+    def bp(self, x, lo, hi): return sosfilt(butter(2, [lo, hi], "bandpass", fs=SR, output="sos"), x).astype(np.float32)
+    def lp(self, x, f): return sosfilt(butter(2, f, "lowpass", fs=SR, output="sos"), x).astype(np.float32)
+    def env(self, a, b, att=0.05, rel=0.1):
+        e = np.zeros(self.N, np.float32); i0, i1 = int(a * SR), min(self.N, int(b * SR)); seg = np.ones(max(1, i1 - i0))
+        na, nr = min(len(seg), int(att * SR)), min(len(seg), int(rel * SR))
+        if na: seg[:na] = np.linspace(0, 1, na)
+        if nr: seg[-nr:] = np.minimum(seg[-nr:], np.linspace(1, 0, nr))
+        e[i0:i0 + len(seg)] = seg; return e
+    def add(self, x, g=1.0, pan=0.0):
+        self.L += x * g * (1 - pan) ** 0.5 / 1.2; self.R += x * g * (1 + pan) ** 0.5 / 1.2
+    def hit(self, s, x, g=1.0, pan=0.0):
+        i = int(s * SR); n = min(len(x), self.N - i)
+        if n > 0: self.L[i:i + n] += g * x[:n] * (1 - pan) ** 0.5; self.R[i:i + n] += g * x[:n] * (1 + pan) ** 0.5
+    # --- building blocks
+    def drone(self, base=49, g=0.55, gaps=()):
+        t = self.t
+        d = 0.22 * (np.sin(2*np.pi*base*t) + 0.8*np.sin(2*np.pi*base*1.055*t) + 0.3*np.sin(2*np.pi*base*2.01*t)) + 0.5*self.lp(self.noise(), 180)
+        v = np.clip(t/3, 0, 1) * (0.7 + 0.3*np.sin(2*np.pi*0.11*t)) * np.clip(1 + (t - self.dur*0.5)/self.dur, 1, 1.5)
+        for a, b, lvl in gaps: v *= np.where((t > a) & (t < b), lvl, 1.0)
+        v *= np.clip((self.dur - t)/2, 0, 1); self.add(d*v, g)
+    def ring(self, a, b, harsh=False, g=0.16, f=(440, 480)):
+        t = self.t; tone = np.sin(2*np.pi*f[0]*t) + np.sin(2*np.pi*f[1]*t) + 0.4*np.sin(2*np.pi*f[0]*3*t)
+        x = tone * (0.5 + 0.5*np.sign(np.sin(2*np.pi*22*t))) * self.env(a, b, 0.01, 0.08)
+        self.add(np.tanh(3*x) if harsh else x, g, 0.1)
+    def ticks(self, a, b, step=1.0, g=0.3):
+        for s in np.arange(a, b, step): self.hit(s, self.bp(self.noise(900), 2000, 6000) * np.exp(-np.arange(900)/120), g)
+    def steps(self, a, b, step=0.53, g=0.45):
+        for s in np.arange(a, b, step):
+            k = np.arange(6000)/SR; self.hit(s, g*(np.sin(2*np.pi*70*k)*np.exp(-k*35) + 0.3*self.lp(self.noise(6000), 900)*np.exp(-k*60)))
+    def heartbeat(self, a, b, g=0.8):
+        s = a
+        while s < b:
+            for off, gg in ((0, 0.9), (0.18, 0.6)):
+                k = np.arange(9000)/SR; self.hit(s + off, g*gg*np.sin(2*np.pi*52*k)*np.exp(-k*18))
+            s += max(0.5, 0.95 - 0.05*(s - a))
+    def buzz(self, a, b, g=0.05):
+        t = self.t; self.add(sum(np.sin(2*np.pi*120*k*t)/k for k in range(1, 6)) * self.env(a, b, 0.2, 0.05), g)
+    def crackles(self, a, b, n=12, g=0.22):
+        for s in self.rng.uniform(a, b, n): self.hit(s, g*self.noise(2400)*np.exp(-np.arange(2400)/400))
+    def wind(self, a, b, g=0.3):
+        t = self.t; x = self.bp(self.noise(), 200, 900) * (0.6 + 0.4*np.sin(2*np.pi*0.2*t + np.sin(2*np.pi*0.07*t)*3))
+        self.add(x*self.env(a, b, 1.0, 1.0), g, -0.2)
+    def creak(self, s, dur=1.2, g=0.4):
+        n = int(dur*SR); k = np.arange(n)/SR; f = 180 + 120*np.sin(2*np.pi*0.7*k) + 40*self.rng.normal(0, 1, n).cumsum()/np.sqrt(n)
+        x = np.sign(np.sin(2*np.pi*np.cumsum(f)/SR)) * (0.5 + 0.5*np.sin(2*np.pi*11*k))**2 * np.sin(np.pi*k/dur)
+        self.hit(s, self.bp(x, 150, 2500), g)
+    def ding(self, s, g=0.25):
+        n = int(1.5*SR); k = np.arange(n)/SR; self.hit(s, g*(np.sin(2*np.pi*1318*k) + 0.5*np.sin(2*np.pi*2637*k))*np.exp(-k*3))
+    def knock(self, s, count=3, gap=0.28, g=0.8):
+        for i in range(count):
+            n = 5000; k = np.arange(n)/SR; self.hit(s + i*gap, g*(np.sin(2*np.pi*160*k)*np.exp(-k*45) + 0.4*self.bp(self.noise(n), 800, 3000)*np.exp(-k*70)))
+    def whoosh(self, s, dur=0.5, g=0.5):
+        n = int(dur*SR); k = np.arange(n)/SR; self.hit(s, g*self.bp(self.noise(n), 300, 3000)*np.sin(np.pi*k/dur)**2)
+    def thud(self, s, g=0.6, f=45):
+        n = int(0.5*SR); k = np.arange(n)/SR; self.hit(s, g*(self.noise(n)*np.exp(-k*25) + np.sin(2*np.pi*f*k)*np.exp(-k*6)))
+    def sting(self, a, b, g=0.4, freqs=(1180, 1251, 1663, 1777)):
+        t = self.t; st = sum(np.sin(2*np.pi*f*t + 0.004*f*np.sin(2*np.pi*13*t)) for f in freqs)
+        self.add(np.tanh(1.5*st/3) * self.env(a, b, 0.004, 0.3), g)
+    def boom(self, s, g=1.0):
+        t = self.t; k = np.clip(t - s, 0, None); self.add(np.sin(2*np.pi*(36 + 70*np.exp(-k*8))*k)*np.exp(-k*2)*(t >= s), g)
+    def riser(self, a, b, g=0.14):
+        t = self.t; r = np.sin(2*np.pi*(250 + 1100*np.clip((t - a)/(b - a), 0, 1))*t)
+        self.add(r*self.env(a, b, b - a - 0.05, 0.02)*0.4 + self.bp(self.noise(), 2000, 9000)*self.env(a, b, b - a - 0.05, 0.02), g)
+    def scream_burst(self, a, b, g=0.4):
+        self.add(self.bp(self.noise(), 300, 9000)*self.env(a, b, 0.003, 0.25), g)
+    def whisper_tex(self, a, b, g=0.3):
+        t = self.t; syl = np.clip(np.sin(2*np.pi*3.1*t)*np.sin(2*np.pi*0.9*t + 1), 0, 1)**1.5
+        self.add(self.bp(self.noise(), 1800, 7000)*syl*self.env(a, b, 0.3, 0.5), g, -0.4)
+    # --- final mix
+    def write(self, vo_path, out):
+        N = self.N; vo = np.load(vo_path).astype(np.float32)[:N]; vo = np.pad(vo, (0, N - len(vo)))
+        ir = self.rng.normal(0, 1, int(0.9*SR))*np.exp(-np.arange(int(0.9*SR))/SR*7); ir /= np.abs(ir).sum()/6
+        vo = (vo + 0.07*oaconvolve(vo, ir)[:N]).astype(np.float32)
+        ve = np.convolve(np.abs(vo), np.ones(4800)/4800, "same"); duck = 1 - 0.45*np.clip(ve*12, 0, 1)
+        L, R = self.L*duck, self.R*duck; m = max(np.max(np.abs(L)), np.max(np.abs(R)))
+        L /= m/0.5; R /= m/0.5; vo /= np.max(np.abs(vo))/0.75
+        mx = np.stack([L + vo, R + vo], 1); mx = np.tanh(mx*1.1)/np.tanh(1.1); mx /= np.max(np.abs(mx))/0.92
+        with wave.open(out, "wb") as w:
+            w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((mx*32767).astype(np.int16).tobytes())
+
+# ---------------------------------------------------------------- scare sound library (owner: don't reuse the same screech)
+SCARES = ("violin_stab", "reverse_swell", "sub_drop", "metal_scrape", "choir", "static_burst", "bell_toll",
+          "breath_rush", "piano_cluster", "wail", "creak_slam", "silence_click")
+
+def _seg(dur): n = int(dur * SR); return n, np.arange(n) / SR
+
+def scare_sound(kind, rng=None):
+    """returns a mono numpy array (float) for one scare hit; the hit lands at 0.0 s unless noted (reverse_swell/breath_rush build UP to their end)"""
+    r = rng or np.random.default_rng(7)
+    def bp(x, lo, hi): return sosfilt(butter(2, [lo, hi], "bandpass", fs=SR, output="sos"), x)
+    if kind == "violin_stab":
+        n, k = _seg(1.6); x = 0
+        for f in (1244, 1318, 1760, 1864, 2489):
+            ph = np.cumsum(2 * np.pi * f * (1 + 0.004 * np.sin(2 * np.pi * 6 * k)) / SR); x = x + (2 * ((ph / (2 * np.pi)) % 1) - 1)
+        bow = 0.6 + 0.4 * np.abs(np.sin(2 * np.pi * 14 * k))
+        return np.tanh(1.4 * x / 5 * bow) * np.exp(-k * 1.6) * np.minimum(1, k * 200)
+    if kind == "reverse_swell":
+        n, k = _seg(2.2); x = bp(r.normal(0, 1, n), 1500, 9000) * 0.6 + 0.4 * np.sin(2 * np.pi * (200 + 400 * k) * k)
+        return x * (k / k[-1]) ** 3 * (k < k[-1] - 0.01)
+    if kind == "sub_drop":
+        n, k = _seg(2.4); f = 30 + 110 * np.exp(-k * 3)
+        return np.sin(np.cumsum(2 * np.pi * f / SR)) * np.exp(-k * 1.2) * 1.2 + 0.3 * bp(r.normal(0, 1, n), 40, 200) * np.exp(-k * 6)
+    if kind == "metal_scrape":
+        n, k = _seg(2.0); x = r.normal(0, 1, n) * (0.5 + 0.5 * np.sin(2 * np.pi * 9 * k) ** 2)
+        y = sum(bp(x, f * 0.98, f * 1.02) for f in (523, 1307, 2210, 3530)) * 3
+        return np.tanh(y) * np.minimum(1, k * 20) * np.exp(-k * 1.1)
+    if kind == "choir":
+        n, k = _seg(2.6); src = 0
+        for f in (147, 156, 220, 233):
+            ph = np.cumsum(2 * np.pi * f * (1 + 0.006 * np.sin(2 * np.pi * 5 * k + f)) / SR); src = src + (2 * ((ph / (2 * np.pi)) % 1) - 1)
+        y = bp(src, 650, 1150) + 0.7 * bp(src, 1100, 1300) + 0.4 * bp(src, 2400, 2800)   # "ah" formants
+        return y / 3 * np.minimum(1, k / 0.6) * np.exp(-np.maximum(0, k - 1.6) * 3)
+    if kind == "static_burst":
+        n, k = _seg(1.4); x = r.normal(0, 1, n)
+        gate = (np.floor(k * 22) % 3 != 1).astype(float); crush = np.round(x * 4) / 4
+        return crush * gate * np.exp(-k * 1.8) * 0.8 + 0.3 * np.sign(np.sin(2 * np.pi * 60 * k)) * np.exp(-k * 4)
+    if kind == "bell_toll":
+        n, k = _seg(4.0); f0 = 98
+        return sum(a * np.sin(2 * np.pi * f0 * m * k) * np.exp(-k * d) for a, m, d in ((1, 1, 0.6), (0.6, 2.76, 0.9), (0.4, 5.4, 1.4), (0.3, 8.9, 2.0), (0.5, 0.5, 0.4))) / 2
+    if kind == "breath_rush":
+        n, k = _seg(1.8); x = bp(r.normal(0, 1, n), 800, 5000) * (k / k[-1]) ** 2
+        return x * (1 + 0.5 * np.sin(2 * np.pi * 7 * k)) * (k < k[-1] - 0.02)
+    if kind == "piano_cluster":
+        n, k = _seg(3.0); x = 0
+        for f in (55, 58.3, 61.7, 82.4, 87.3, 110, 116.5):
+            x = x + sum(np.sin(2 * np.pi * f * h * k) / h for h in range(1, 7)) * np.exp(-k * (1.2 + f / 200))
+        return np.tanh(x / 4 * 1.5) * np.minimum(1, k * 400)
+    if kind == "wail":
+        n, k = _seg(2.4); f = 620 + 260 * np.sin(np.pi * k / 2.4) + 12 * np.sin(2 * np.pi * 5.5 * k)
+        return np.sin(np.cumsum(2 * np.pi * f / SR)) * np.sin(np.pi * k / 2.4) ** 1.5 * 0.7 + 0.15 * bp(r.normal(0, 1, n), 600, 2000) * np.sin(np.pi * k / 2.4)
+    if kind == "creak_slam":
+        n, k = _seg(2.2); f = 160 + 60 * np.sin(2 * np.pi * 0.8 * k)
+        creak = bp(np.sign(np.sin(np.cumsum(2 * np.pi * f / SR))) * (0.5 + 0.5 * np.sin(2 * np.pi * 11 * k)) ** 2, 150, 2500) * (k < 1.2) * np.sin(np.pi * np.minimum(k, 1.2) / 1.2)
+        slam = (r.normal(0, 1, n) * np.exp(-(k - 1.25).clip(0) * 25) + np.sin(2 * np.pi * 50 * k) * np.exp(-(k - 1.25).clip(0) * 6)) * (k >= 1.25)
+        return creak * 0.6 + slam
+    if kind == "silence_click":
+        n, k = _seg(0.4); return np.sin(2 * np.pi * 2400 * k) * np.exp(-k * 120) * 0.5
+    raise ValueError(kind)
+
+def _scare(self, s, kind, g=0.6):
+    """place a scare hit; for build-up sounds (reverse_swell, breath_rush) the END lands on s"""
+    x = scare_sound(kind, self.rng); x = x / (np.max(np.abs(x)) + 1e-9)
+    t0 = s - len(x) / SR if kind in ("reverse_swell", "breath_rush") else s
+    self.hit(max(0.0, t0), x.astype(np.float32), g)
+    if kind == "silence_click":   # duck everything else to near silence around the click
+        a, b = int(max(0, s - 0.9) * SR), int(min(self.dur, s + 0.15) * SR); self.L[a:b] *= 0.05; self.R[a:b] *= 0.05
+Mix.scare = _scare
+
+# ---- added for long002 (The Empty Chair)
+def _scare_v2(kind, rng=None):
+    r = rng or np.random.default_rng(11)
+    def bp(x, lo, hi): return sosfilt(butter(2, [lo, hi], "bandpass", fs=SR, output="sos"), x)
+    if kind == "wax_shriek":   # sizzle (water on a flame) rising into a thin squeal
+        n, k = _seg(2.2); siz = bp(r.normal(0, 1, n), 3000, 9000) * (0.6 + 0.4 * (r.random(n) > 0.97)) * np.exp(-k * 0.8)
+        f = 500 + 1900 * (1 - np.exp(-k * 2.2)); sq = np.sin(np.cumsum(2 * np.pi * f / SR)) * np.minimum(1, k * 3) * np.exp(-np.maximum(0, k - 1.2) * 3)
+        return 0.7 * siz + 0.5 * np.tanh(2 * sq)
+    if kind == "chair_drag":   # heavy wooden chair scraping slowly across floorboards
+        n, k = _seg(2.6); stick = (np.sin(2 * np.pi * 7 * k) > 0.2).astype(float)
+        x = bp(r.normal(0, 1, n), 120, 900) * stick + 0.4 * bp(np.sign(np.sin(2 * np.pi * (90 + 20 * np.sin(2 * np.pi * 1.3 * k)) * k)), 100, 1400) * stick
+        return x * np.sin(np.pi * k / k[-1]) ** 0.5
+    return None
+_old_scare_sound = scare_sound
+def scare_sound(kind, rng=None):
+    v = _scare_v2(kind, rng)
+    return v if v is not None else _old_scare_sound(kind, rng)
+SCARES = SCARES + ("wax_shriek", "chair_drag")
+
+# ---- added for long002 v2 (owner: no reused screech / shuffle / boom)
+def _scare_v3(kind, rng=None):
+    r = rng or np.random.default_rng(23)
+    def bp(x, lo, hi): return sosfilt(butter(2, [lo, hi], "bandpass", fs=SR, output="sos"), x)
+    def lp(x, f): return sosfilt(butter(2, f, "lowpass", fs=SR, output="sos"), x)
+    if kind == "wax_groan":    # the Guest: a deep, wet, gurgling groan sliding down in pitch, bubbles popping in it (no screech)
+        n, k = _seg(3.2)
+        f0 = 92 * np.exp(-k * 0.22) * (1 + 0.04 * np.sin(2 * np.pi * 5.5 * k))
+        ph = np.cumsum(2 * np.pi * f0 / SR); saw = 2 * ((ph / (2 * np.pi)) % 1) - 1
+        va = bp(saw, 560, 840) + 0.6 * bp(saw, 900, 1300) + 0.2 * bp(saw, 2200, 2700)      # "aaah"
+        vo = bp(saw, 280, 440) + 0.6 * bp(saw, 560, 840) + 0.1 * bp(saw, 2200, 2700)       # "oooh"
+        x_ = k / k[-1]; voc = 2.2 * ((1 - x_) * va + x_ * vo)
+        rough = 1 + 0.6 * lp(r.normal(0, 1, n), 30)
+        bub = np.zeros(n)
+        for s in r.uniform(0.1, 3.0, 40):                   # wet pops
+            i = int(s * SR); m_ = int(0.03 * SR); kk = np.arange(m_) / SR
+            if i + m_ < n: bub[i:i + m_] += np.sin(2 * np.pi * (300 + 900 * r.random()) * (1 + 6 * kk) * kk) * np.exp(-kk * 120)
+        env = np.minimum(1, k * 4) * np.exp(-np.maximum(0, k - 2.2) * 2.5)
+        return np.tanh(1.6 * voc * rough) * env + 0.35 * bub * env
+    if kind == "steam_collapse":   # water thrown on a fire: a big steam hiss, then a low moan collapsing under it
+        n, k = _seg(3.0)
+        hiss = bp(r.normal(0, 1, n), 2500, 11000) * np.minimum(1, k * 12) * np.exp(-k * 0.9)
+        crack = bp(r.normal(0, 1, n), 800, 4000) * (r.random(n) > 0.996) * np.exp(-k * 1.5) * 3
+        f0 = 140 * np.exp(-k * 0.6); ph = np.cumsum(2 * np.pi * f0 / SR); moan = bp(np.sign(np.sin(ph)), 150, 900) * np.minimum(1, k * 2) * np.exp(-k * 0.7)
+        return 0.8 * hiss + 0.4 * crack + 0.55 * moan
+    if kind == "flame_whoomp":     # candles flaring at once: a soft low 'whoomp' of air and fire (replaces the old boom)
+        n, k = _seg(1.2)
+        air = lp(r.normal(0, 1, n), 400) * np.exp(-k * 5) * np.minimum(1, k * 60)
+        roar = bp(r.normal(0, 1, n), 200, 1500) * np.exp(-k * 3.5) * np.minimum(1, k * 30) * 0.5
+        return 1.6 * air + roar
+    return None
+_old_scare_sound_v2 = scare_sound
+def scare_sound(kind, rng=None):
+    v = _scare_v3(kind, rng)
+    return v if v is not None else _old_scare_sound_v2(kind, rng)
+SCARES = SCARES + ("wax_groan", "steam_collapse", "flame_whoomp")
+
+def _stair_steps(self, a, b, step=0.32, g=0.4):
+    """footsteps on old wooden stairs/boards: a hollow woody knock per step, some steps creak (replaces the old generic steps)"""
+    r = self.rng
+    for i, s in enumerate(np.arange(a, b, step)):
+        n = int(0.25 * SR); k = np.arange(n) / SR; f = 160 + 90 * r.random()
+        knock = (np.sin(2 * np.pi * f * k) + 0.5 * np.sin(2 * np.pi * f * 2.7 * k)) * np.exp(-k * 28) + 0.25 * self.bp(self.noise(n), 600, 3000) * np.exp(-k * 80)
+        self.hit(s + r.uniform(-0.02, 0.02), knock.astype(np.float32), g, (-0.2 if i % 2 else 0.2))
+        if r.random() < 0.35:   # board creak
+            m_ = int(0.5 * SR); kk = np.arange(m_) / SR; fc = 420 + 200 * np.sin(2 * np.pi * 1.5 * kk)
+            cr = self.bp(np.sign(np.sin(np.cumsum(2 * np.pi * fc / SR))) * (np.sin(2 * np.pi * 31 * kk) > 0), 300, 2500) * np.sin(np.pi * kk / kk[-1])
+            self.hit(s + 0.05, g * 0.35 * cr)
+def _drip_steps(self, a, b, step=0.9, g=0.45):
+    """the Guest following: a heavy wet step (soft squelch + low thud), then wax drips plinking after it"""
+    r = self.rng
+    for s in np.arange(a, b, step):
+        n = int(0.4 * SR); k = np.arange(n) / SR
+        sq = self.lp(self.noise(n), 700) * np.exp(-k * 14) * (1 + np.sin(2 * np.pi * 9 * k)) + 0.8 * np.sin(2 * np.pi * 55 * k) * np.exp(-k * 12)
+        self.hit(s, g * sq)
+        for j in range(r.integers(2, 4)):
+            m_ = int(0.08 * SR); kk = np.arange(m_) / SR; f = 1400 + 900 * r.random()
+            self.hit(s + 0.12 + j * r.uniform(0.08, 0.2), g * 0.35 * np.sin(2 * np.pi * f * (1 - 2.5 * kk) * kk) * np.exp(-kk * 60))
+Mix.stair_steps = _stair_steps; Mix.drip_steps = _drip_steps
+
+# ---- added for ep007 (The Extra Guest)
+def _scare_v4(kind, rng=None):
+    r = rng or np.random.default_rng(37)
+    def bp(x, lo, hi): return sosfilt(butter(2, [lo, hi], "bandpass", fs=SR, output="sos"), x)
+    def lp(x, f): return sosfilt(butter(2, f, "lowpass", fs=SR, output="sos"), x)
+    if kind == "wing_swarm":     # hundreds of papery moth wings: dense fluttering that swells and bursts toward you
+        n, k = _seg(2.4); x = np.zeros(n)
+        for j in range(90):      # each moth: a buzz of soft paper flaps at its own wingbeat rate
+            f = r.uniform(18, 46); ph = r.uniform(0, 1); g = r.uniform(0.3, 1.0)
+            flap = np.clip(np.sin(2 * np.pi * (f * k + ph)), 0, 1) ** 6
+            x += g * flap * bp(r.normal(0, 1, n), r.uniform(700, 1500), r.uniform(2500, 6000))
+        swell = np.minimum(1, k * 1.6) ** 1.5 * np.exp(-np.maximum(0, k - 1.5) * 2.2)
+        thump = lp(r.normal(0, 1, n), 120) * np.exp(-k * 6) * 4
+        return x / 20 * swell + 0.5 * thump
+    if kind == "flash_charge":   # an old camera flash charging (thin whine climbing) then a hard POP + crackle
+        n, k = _seg(1.9); T = 1.35
+        f = 1800 + 7200 * (k / T) ** 1.6
+        whine = np.sin(np.cumsum(2 * np.pi * f / SR)) * (k < T) * np.minimum(1, k * 3) * (0.25 + 0.75 * k / T)
+        pop = (r.normal(0, 1, n) * np.exp(-np.maximum(0, k - T) * 40) + 1.5 * lp(r.normal(0, 1, n), 200) * np.exp(-np.maximum(0, k - T) * 9)) * (k >= T)
+        tick = bp(r.normal(0, 1, n), 3000, 9000) * (r.random(n) > 0.995) * (k >= T) * np.exp(-np.maximum(0, k - T) * 4)
+        return 0.35 * whine + pop + 0.6 * tick
+    return None
+_old_scare_sound_v3 = scare_sound
+def scare_sound(kind, rng=None):
+    v = _scare_v4(kind, rng)
+    return v if v is not None else _old_scare_sound_v3(kind, rng)
+SCARES = SCARES + ("wing_swarm", "flash_charge")
+def _flutter(self, a, b, g=0.2):
+    """soft moth fluttering against a lampshade (bed texture)"""
+    n = int((b - a) * SR); k = np.arange(n) / SR; x = np.zeros(n)
+    for j in range(6):
+        f = self.rng.uniform(20, 38); on = (np.sin(2 * np.pi * self.rng.uniform(0.3, 0.9) * k + j) > 0.2)
+        x += np.clip(np.sin(2 * np.pi * f * k), 0, 1) ** 6 * on * self.bp(self.noise(n), 900, 4000)
+    self.hit(a, (x / 4 * np.minimum(1, k * 2) * np.minimum(1, (k[-1] - k) * 2)).astype(np.float32), g)
+Mix.flutter = _flutter
+
+# ---- added for long003 (The Winter House: the Lodger, a jointed paper puppet)
+def _scare_v5(kind, rng=None):
+    r = rng or np.random.default_rng(53)
+    def bp(x, lo, hi): return sosfilt(butter(2, [lo, hi], "bandpass", fs=SR, output="sos"), x)
+    def lp(x, f): return sosfilt(butter(2, f, "lowpass", fs=SR, output="sos"), x)
+    if kind == "paper_unfold":   # a huge sheet of card snapping open in stages (pop-up book): crisp crackle, 4 hard card snaps, a low whump of air
+        n, k = _seg(2.0); x = np.zeros(n)
+        crk = bp(r.normal(0, 1, n), 1500, 9000) * (r.random(n) > 0.93) * np.exp(-k * 1.2) * 0.9
+        for j, s in enumerate((0.0, 0.22, 0.4, 0.55)):
+            i = int(s * SR); m = int(0.18 * SR); kk = np.arange(m) / SR
+            snap = (bp(r.normal(0, 1, m), 400, 5000) * np.exp(-kk * 45) * 2.2 + np.sin(2 * np.pi * (120 - j * 15) * kk) * np.exp(-kk * 25))
+            x[i:i + m] += snap * (0.7 + 0.15 * j)
+        whump = lp(r.normal(0, 1, n), 160) * np.exp(-np.maximum(0, k - 0.55) * 5) * (k > 0.55) * 3
+        return x + crk + whump
+    if kind == "pin_tock":       # stiff flat feet on stairs: dry 'tock' with a tiny brass rattle
+        n, k = _seg(0.35)
+        return np.sin(2 * np.pi * 900 * k) * np.exp(-k * 90) + 0.6 * bp(r.normal(0, 1, n), 2000, 7000) * np.exp(-k * 40) + 0.3 * np.sin(2 * np.pi * 3400 * k) * np.exp(-k * 25)
+    if kind == "card_slide":     # something flat sliding under a door / out of the fireplace: long dry paper hiss rising to a stop
+        n, k = _seg(1.6)
+        return bp(r.normal(0, 1, n), 1200, 6000) * np.minimum(1, k * 2) * (1 + 0.5 * np.sin(2 * np.pi * 6 * k)) * np.exp(-np.maximum(0, k - 1.3) * 12)
+    return None
+_old_scare_sound_v4 = scare_sound
+def scare_sound(kind, rng=None):
+    v = _scare_v5(kind, rng)
+    return v if v is not None else _old_scare_sound_v4(kind, rng)
+SCARES = SCARES + ("paper_unfold", "pin_tock", "card_slide")
+
+# ---- long003: memory-light versions for 25+ minute mixes (the old ones built several full-length float64 arrays per call)
+def _seg_t(self, a, b, pad=1.0):
+    i0, i1 = max(0, int((a - pad) * SR)), min(self.N, int((b + pad) * SR)); return i0, i1, (np.arange(i0, i1) / SR).astype(np.float32)
+def _env_seg(t, a, b, att, rel):
+    return (np.clip((t - a) / max(att, 1e-3), 0, 1) * np.clip((b - t) / max(rel, 1e-3), 0, 1)).astype(np.float32)
+def _wind_seg(self, a, b, g=0.3):
+    i0, i1, t = _seg_t(self, a, b); x = self.bp(self.noise(i1 - i0), 200, 900) * (0.6 + 0.4 * np.sin(2 * np.pi * 0.2 * t + np.sin(2 * np.pi * 0.07 * t) * 3))
+    x = x * _env_seg(t, a, b, 1.0, 1.0) * g / 1.2; pan = -0.2
+    self.L[i0:i1] += x * (1 - pan) ** 0.5; self.R[i0:i1] += x * (1 + pan) ** 0.5
+def _whisper_seg(self, a, b, g=0.3):
+    i0, i1, t = _seg_t(self, a, b); syl = np.clip(np.sin(2 * np.pi * 3.1 * t) * np.sin(2 * np.pi * 0.9 * t + 1), 0, 1) ** 1.5
+    x = self.bp(self.noise(i1 - i0), 1800, 7000) * syl * _env_seg(t, a, b, 0.3, 0.5) * g / 1.2; pan = -0.4
+    self.L[i0:i1] += x * (1 - pan) ** 0.5; self.R[i0:i1] += x * (1 + pan) ** 0.5
+def _drone_chunked(self, base=49, g=0.55, gaps=()):
+    zi = None; sos = butter(2, 180, "lowpass", fs=SR, output="sos")
+    from scipy.signal import sosfilt_zi
+    for i0 in range(0, self.N, 4_000_000):
+        i1 = min(self.N, i0 + 4_000_000); t = (np.arange(i0, i1) / SR)
+        nz = self.noise(i1 - i0)
+        if zi is None: zi = sosfilt_zi(sos) * 0
+        lpn, zi = sosfilt(sos, nz, zi=zi)
+        d = 0.22 * (np.sin(2*np.pi*base*t) + 0.8*np.sin(2*np.pi*base*1.055*t) + 0.3*np.sin(2*np.pi*base*2.01*t)) + 0.5 * lpn
+        v = np.clip(t/3, 0, 1) * (0.7 + 0.3*np.sin(2*np.pi*0.11*t)) * np.clip(1 + (t - self.dur*0.5)/self.dur, 1, 1.5)
+        for a, b, lvl in gaps: v *= np.where((t > a) & (t < b), lvl, 1.0)
+        v *= np.clip((self.dur - t)/2, 0, 1); x = (d * v * g / 1.2).astype(np.float32)
+        self.L[i0:i1] += x; self.R[i0:i1] += x
+def _write_light(self, vo_path, out):
+    N = self.N; vo = np.load(vo_path).astype(np.float32)[:N]; vo = np.pad(vo, (0, N - len(vo)))
+    ir = (self.rng.normal(0, 1, int(0.9*SR))*np.exp(-np.arange(int(0.9*SR))/SR*7)).astype(np.float32); ir /= np.abs(ir).sum()/6
+    vo = vo + 0.07 * oaconvolve(vo, ir)[:N].astype(np.float32)
+    c = np.cumsum(np.abs(vo), dtype=np.float64); ve = np.empty(N, np.float32); h = 2400
+    ve[:] = ((c[np.minimum(np.arange(N) + h, N - 1)] - c[np.maximum(np.arange(N) - h, 0)]) / 4800).astype(np.float32); del c
+    duck = 1 - 0.45 * np.clip(ve * 12, 0, 1); del ve
+    self.L *= duck; self.R *= duck; del duck
+    m = max(np.max(np.abs(self.L)), np.max(np.abs(self.R))); self.L /= m / 0.5; self.R /= m / 0.5; vo /= np.max(np.abs(vo)) / 0.75
+    k = np.tanh(1.1)
+    self.L = np.tanh((self.L + vo) * 1.1) / k; self.R = np.tanh((self.R + vo) * 1.1) / k; del vo
+    m = max(np.max(np.abs(self.L)), np.max(np.abs(self.R))) / 0.92
+    with wave.open(out, "wb") as w:
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)
+        for i0 in range(0, N, 2_000_000):
+            i1 = min(N, i0 + 2_000_000); fr = np.empty((i1 - i0, 2), np.int16)
+            fr[:, 0] = (self.L[i0:i1] / m * 32767).astype(np.int16); fr[:, 1] = (self.R[i0:i1] / m * 32767).astype(np.int16); w.writeframes(fr.tobytes())
+Mix.wind = _wind_seg; Mix.whisper_tex = _whisper_seg; Mix.drone = _drone_chunked; Mix.write = _write_light

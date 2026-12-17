@@ -1,0 +1,12 @@
+long3vo/*
+!long3vo/timeline.json
+long3work/
+long3_audio.wav
+*.log
+*.time
+*.mp4
+*.jpg
+*.wav
+kokoro.onnx
+voices.bin
+__pycache__/

@@ -243,3 +243,130 @@ def moth_groom(frame=0, spread=0.0, lean=0.0):
         a = r.uniform(0, 2 * math.pi); d = r.uniform(150, 230) + spread * 380
         moth(c, cx + d * math.cos(a), 370 + d * 0.9 * math.sin(a), r.uniform(0.5, 0.9) * (1 + spread), r.uniform(0, 360), (200, 192, 168), True, r.uniform(0.2, 1))
     return c.done()
+
+
+# ---------------------------------------------------------------- long003: the Lodger (jointed paper puppet; sideways it becomes a line)
+import functools as _ft, math as _m
+from rt2 import Canvas, INK
+import cv2
+def rect(c, x0, y0, x1, y1, fill, lw=2.0, line=INK):
+    c.shape([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], fill, lw, smooth=False, line=line)
+# ================================================================ THE LODGER (new creature: a jointed paper puppet)
+PAPER_BLACK, PAPER_EDGE, PINK, CHEEK, BRASS = (34, 32, 36), (196, 186, 160), (236, 186, 170), (200, 54, 50), (206, 168, 72)
+def _pin(c, x, y, r=11):
+    c.ell((x - r, y - r, x + r, y + r), BRASS, 1.6); c.ell((x - r * 0.35, y - r * 0.35, x + r * 0.35, y + r * 0.35), (120, 92, 30)); c.stroke([(x - r * 0.5, y - r * 0.5), (x - r * 0.1, y - r * 0.7)], 1.4, (250, 230, 160))
+def _card(c, pts, fill=PAPER_BLACK, edge=True):
+    """a flat card piece: black paint with a paler torn card edge showing"""
+    if edge: c.shape([(x + 5, y + 5) for x, y in pts], PAPER_EDGE, 1.2, smooth=False)
+    c.shape(pts, fill, 2.4, smooth=False)
+def _limb(c, a, b, w, fill=PAPER_BLACK):
+    ax, ay = a; bx, by = b; dx, dy = bx - ax, by - ay; L = _m.hypot(dx, dy) or 1; nx, ny = -dy / L * w / 2, dx / L * w / 2
+    _card(c, [(ax + nx, ay + ny), (bx + nx * 0.85, by + ny * 0.85), (bx - nx * 0.85, by - ny * 0.85), (ax - nx, ay - ny)], fill)
+    for k in range(1, 4):  # painted crease lines
+        q = k / 4; c.stroke([(ax + dx * q + nx * 0.6, ay + dy * q + ny * 0.6), (ax + dx * q - nx * 0.2, ay + dy * q - ny * 0.2)], 1.0, (70, 68, 74))
+def _paddle(c, wrist, ang, k=1.0, curl=0.0):
+    """a long flat paddle hand with four jointed card fingers"""
+    x, y = wrist; ca, sa = _m.cos(_m.radians(ang)), _m.sin(_m.radians(ang))
+    def P(u, v): return (x + (u * ca - v * sa) * k, y + (u * sa + v * ca) * k)
+    _card(c, [P(-34, 0), P(34, 0), P(40, 120), P(-40, 120)], (40, 38, 42))
+    for i, off in enumerate((-30, -10, 10, 30)):
+        L1, L2 = 90 + (i in (1, 2)) * 20, 70
+        a2 = curl * (1 + i * 0.1)
+        b0 = P(off, 118); b1 = P(off + a2 * 30, 118 + L1); b2 = P(off + a2 * 80, 118 + L1 + L2 * (1 - abs(a2) * 0.3))
+        _limb(c, b0, b1, 16 * k, (40, 38, 42)); _limb(c, b1, b2, 14 * k, (40, 38, 42)); _pin(c, *b1, r=5 * k)
+    _pin(c, *P(0, 8), r=9 * k)
+
+@_ft.lru_cache(maxsize=60)
+def lodger(face="smile", ex=0.0, ey=0.0, arms="down", tilt=0, curl=0.0):
+    """1000 x 2000 sprite, head center (500, 330), feet at y 1960.
+    face: smile | grin (mouth wider, teeth) | faces (cracked: older painted faces show through) | wide (eyes huge)
+    ex, ey: where the painted eye-dots have slid to (-1..1); arms: down | knock | reach | wide"""
+    c = Canvas(1000, 2000)
+    # legs (behind the coat): thin card strips, pins at hip + knee, white painted spats
+    for s, kx in ((-1, 430), (1, 570)):
+        hip, knee, ank = (kx, 1180), (kx + s * 14, 1560), (kx + s * 6, 1900)
+        _limb(c, hip, knee, 54); _limb(c, knee, ank, 48); _pin(c, *knee, r=10)
+        _card(c, [(ank[0] - 34, 1880), (ank[0] + 34 + s * 30, 1880), (ank[0] + 46 + s * 40, 1960), (ank[0] - 40, 1960)], (40, 38, 42))
+        rect(c, ank[0] - 30, 1860, ank[0] + 34, 1900, (226, 220, 204), 1.4)
+    # long black coat: layered card panel, torn hem, painted lapels, gold buttons
+    coat = [(372, 470), (628, 470), (668, 560), (700, 1000), (740, 1360), (660, 1340), (612, 1384), (540, 1350), (470, 1390), (400, 1340), (330, 1372), (262, 1360), (300, 1000), (332, 560)]
+    c.shape([(x + 7, y + 7) for x, y in coat], PAPER_EDGE, 1.2, smooth=False)
+    c.shape(coat, PAPER_BLACK, 2.6, smooth=False)
+    c.shape([(500, 480), (600, 480), (640, 560), (560, 860), (500, 900)], (46, 44, 50), 1.4, smooth=False)       # right panel (a second layer of card)
+    for y in (560, 700, 840, 980):                                                                              # painted gold buttons
+        c.ell((482, y - 14, 510, y + 14), (190, 150, 60), 1.4); c.ell((490, y - 4, 500, y + 4), (120, 90, 30))
+    for (x0, y0, x1, y1) in ((330, 700, 400, 1200), (600, 620, 690, 1260), (420, 1010, 470, 1330)):             # creases + glue seams
+        c.stroke([(x0, y0), (x1, y1)], 1.2, (74, 70, 76))
+    for k in range(9):                                                                                         # cracked old paint
+        x = 320 + (k * 53) % 380; y = 620 + (k * 97) % 660
+        c.stroke([(x, y), (x + 14, y + 20), (x + 6, y + 44), (x + 22, y + 60)], 1.0, (96, 90, 84))
+    # white painted collar + red bow
+    c.shape([(420, 450), (500, 520), (440, 540)], (236, 230, 214), 1.6, smooth=False); c.shape([(580, 450), (500, 520), (560, 540)], (236, 230, 214), 1.6, smooth=False)
+    c.shape([(468, 486), (500, 500), (532, 486), (532, 520), (500, 508), (468, 520)], (176, 40, 40), 1.6, smooth=False)
+    # arms on pins
+    def arm(s, pose):
+        sx = 500 + s * 140; sy = 520
+        if pose == "down": el, wr, ang = (sx + s * 40, sy + 330), (sx + s * 50, sy + 640), 0 - s * 4
+        elif pose == "knock": el, wr, ang = (sx + s * 120, sy + 180), (sx + s * 140, sy - 120) if s > 0 else (sx + s * 50, sy + 640), (180 if s > 0 else 0)
+        elif pose == "reach": el, wr, ang = (sx + s * 160, sy + 140), (sx + s * 330, sy + 120), (-90 * s)
+        else: el, wr, ang = (sx + s * 200, sy + 60), (sx + s * 380, sy - 40), (-120 * s)
+        _limb(c, (sx, sy), el, 62); _limb(c, el, wr, 54); _pin(c, sx, sy, 12); _pin(c, *el, r=11)
+        _paddle(c, wr, ang, 1.0, curl * s)
+    arm(-1, "down" if arms in ("down", "knock") else arms); arm(1, arms)
+    # neck strip + head: flat round pink painted disc
+    _card(c, [(482, 400), (518, 400), (522, 470), (478, 470)], (210, 170, 156))
+    hx, hy, r = 500, 330, 118
+    c.ell((hx - r + 6, hy - r + 8, hx + r + 6, hy + r + 8), PAPER_EDGE)
+    c.ell((hx - r, hy - r, hx + r, hy + r), PINK, 2.6)
+    c.ell((hx - 92, hy + 6, hx - 40, hy + 58), CHEEK); c.ell((hx + 40, hy + 6, hx + 92, hy + 58), CHEEK)          # red circle cheeks
+    # tall black hat (card), white band
+    hat = [(hx - 92, hy - 104), (hx + 92, hy - 104), (hx + 80, hy - 330), (hx - 80, hy - 330)]
+    _card(c, [(hx - 150, hy - 120), (hx + 150, hy - 120), (hx + 140, hy - 92), (hx - 140, hy - 92)])
+    _card(c, hat); rect(c, hx - 88, hy - 170, hx + 88, hy - 140, (200, 190, 170), 1.4)
+    c.stroke([(hx - 40, hy - 320), (hx - 30, hy - 200)], 1.2, (80, 76, 80))
+    # painted eyes: black dots with a white glint, free to slide over the paint
+    big = 1.7 if face == "wide" else 1.0
+    for s in (-1, 1):
+        ox = hx + s * 46 + ex * 34; oy = hy - 26 + ey * 22
+        c.ell((ox - 15 * big, oy - 17 * big, ox + 15 * big, oy + 17 * big), (20, 18, 22)); c.ell((ox - 8 * big + 4, oy - 10 * big, ox - 1 * big + 4, oy - 3 * big), (250, 250, 250))
+        c.stroke([(hx + s * 22, hy - 62), (hx + s * 70, hy - 70)], 2.6, (60, 40, 40))                         # painted brows
+    # the smile: a wide flat painted crescent full of small square teeth
+    wm = 84 if face != "grin" else 100; dep = 44 if face != "grin" else 64
+    mouth = [(hx - wm, hy + 46), (hx, hy + 54), (hx + wm, hy + 46), (hx + wm - 14, hy + 46 + dep * 0.6), (hx, hy + 46 + dep), (hx - wm + 14, hy + 46 + dep * 0.6)]
+    c.shape(mouth, (60, 14, 18), 2.0)
+    n = 9
+    for k in range(n):
+        x0 = hx - wm + 14 + k * (2 * wm - 28) / n; c.shape([(x0 + 2, hy + 52), (x0 + (2 * wm - 28) / n - 2, hy + 52), (x0 + (2 * wm - 28) / n - 2, hy + 66), (x0 + 2, hy + 66)], (236, 232, 214), 0.8, smooth=False)
+    c.stroke([(hx - wm - 8, hy + 40), (hx - wm + 4, hy + 50)], 2, (60, 40, 40)); c.stroke([(hx + wm + 8, hy + 40), (hx + wm - 4, hy + 50)], 2, (60, 40, 40))
+    # cracks in the old paint across the face
+    for pts in (((hx - 60, hy - 100), (hx - 44, hy - 70), (hx - 58, hy - 40)), ((hx + 90, hy - 50), (hx + 70, hy - 10), (hx + 98, hy + 20)), ((hx - 20, hy + 110), (hx - 6, hy + 86), (hx + 14, hy + 104))):
+        c.stroke(list(pts), 1.2, (150, 110, 100))
+    if face == "faces":  # peeled flakes: older faces painted underneath (a child's eye, a soldier's mouth, an old woman's eye)
+        for (x, y, kind) in ((hx - 64, hy - 70, "eye"), (hx + 72, hy + 2, "eye2"), (hx - 30, hy + 98, "mouth"), (hx + 40, hy - 84, "eye3")):
+            c.shape([(x - 28, y - 18), (x + 26, y - 22), (x + 30, y + 16), (x - 4, y + 24), (x - 30, y + 12)], (214, 190, 150), 1.2)
+            if kind.startswith("eye"):
+                c.ell((x - 14, y - 7, x + 14, y + 7), (240, 236, 226), 1.0); c.ell((x - 5, y - 6, x + 5, y + 6), {"eye": (70, 110, 150), "eye2": (90, 60, 40), "eye3": (110, 120, 120)}[kind])
+                c.ell((x - 2, y - 3, x + 2, y + 1), (20, 20, 20))
+            else: c.shape([(x - 14, y - 2), (x + 14, y - 2), (x + 8, y + 8), (x - 8, y + 8)], (150, 70, 70), 1.0)
+    return c.done()
+
+def lodger_flat(spr, turn):
+    """turning sideways: the card narrows to a line (turn 0..1)"""
+    rgb, m = spr; k = max(0.012, _m.cos(turn * _m.pi / 2)); h, w = m.shape; nw = max(3, int(w * k))
+    r2 = cv2.resize(rgb, (nw, h)); m2 = cv2.resize(m, (nw, h)); out_r = np.zeros_like(rgb); out_m = np.zeros_like(m); x0 = (w - nw) // 2
+    out_r[:, x0:x0 + nw] = (r2 * (0.55 + 0.45 * k)).astype(np.uint8); out_m[:, x0:x0 + nw] = m2
+    if k < 0.06: out_r[:, x0:x0 + nw] = 20; out_m[:, x0:x0 + nw] = m2 > 0.1
+    return out_r, out_m
+
+def lodger_unfold(spr, u):
+    """pop-up book unfold: legs first, then coat, arms, head; each band folds up from flat (u 0..1)"""
+    rgb, m = spr; h, w = m.shape; out_r = np.zeros_like(rgb); out_m = np.zeros_like(m)
+    bands = [(1180, 2000, 0.0, 0.3), (460, 1400, 0.2, 0.55), (0, 470, 0.45, 0.85)]
+    for (y0, y1, a, b) in bands:
+        k = min(1, max(0, (u - a) / (b - a)));
+        if k <= 0: continue
+        k = 1 - (1 - k) ** 3; hh = max(2, int((y1 - y0) * k))
+        out_r[y1 - hh:y1] = np.maximum(out_r[y1 - hh:y1], cv2.resize(rgb[y0:y1], (w, hh)))
+        out_m[y1 - hh:y1] = np.maximum(out_m[y1 - hh:y1], cv2.resize(m[y0:y1], (w, hh)))
+    return out_r, out_m
+

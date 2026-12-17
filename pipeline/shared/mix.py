@@ -270,3 +270,75 @@ def _flutter(self, a, b, g=0.2):
         x += np.clip(np.sin(2 * np.pi * f * k), 0, 1) ** 6 * on * self.bp(self.noise(n), 900, 4000)
     self.hit(a, (x / 4 * np.minimum(1, k * 2) * np.minimum(1, (k[-1] - k) * 2)).astype(np.float32), g)
 Mix.flutter = _flutter
+
+# ---- added for long003 (The Winter House: the Lodger, a jointed paper puppet)
+def _scare_v5(kind, rng=None):
+    r = rng or np.random.default_rng(53)
+    def bp(x, lo, hi): return sosfilt(butter(2, [lo, hi], "bandpass", fs=SR, output="sos"), x)
+    def lp(x, f): return sosfilt(butter(2, f, "lowpass", fs=SR, output="sos"), x)
+    if kind == "paper_unfold":   # a huge sheet of card snapping open in stages (pop-up book): crisp crackle, 4 hard card snaps, a low whump of air
+        n, k = _seg(2.0); x = np.zeros(n)
+        crk = bp(r.normal(0, 1, n), 1500, 9000) * (r.random(n) > 0.93) * np.exp(-k * 1.2) * 0.9
+        for j, s in enumerate((0.0, 0.22, 0.4, 0.55)):
+            i = int(s * SR); m = int(0.18 * SR); kk = np.arange(m) / SR
+            snap = (bp(r.normal(0, 1, m), 400, 5000) * np.exp(-kk * 45) * 2.2 + np.sin(2 * np.pi * (120 - j * 15) * kk) * np.exp(-kk * 25))
+            x[i:i + m] += snap * (0.7 + 0.15 * j)
+        whump = lp(r.normal(0, 1, n), 160) * np.exp(-np.maximum(0, k - 0.55) * 5) * (k > 0.55) * 3
+        return x + crk + whump
+    if kind == "pin_tock":       # stiff flat feet on stairs: dry 'tock' with a tiny brass rattle
+        n, k = _seg(0.35)
+        return np.sin(2 * np.pi * 900 * k) * np.exp(-k * 90) + 0.6 * bp(r.normal(0, 1, n), 2000, 7000) * np.exp(-k * 40) + 0.3 * np.sin(2 * np.pi * 3400 * k) * np.exp(-k * 25)
+    if kind == "card_slide":     # something flat sliding under a door / out of the fireplace: long dry paper hiss rising to a stop
+        n, k = _seg(1.6)
+        return bp(r.normal(0, 1, n), 1200, 6000) * np.minimum(1, k * 2) * (1 + 0.5 * np.sin(2 * np.pi * 6 * k)) * np.exp(-np.maximum(0, k - 1.3) * 12)
+    return None
+_old_scare_sound_v4 = scare_sound
+def scare_sound(kind, rng=None):
+    v = _scare_v5(kind, rng)
+    return v if v is not None else _old_scare_sound_v4(kind, rng)
+SCARES = SCARES + ("paper_unfold", "pin_tock", "card_slide")
+
+# ---- long003: memory-light versions for 25+ minute mixes (the old ones built several full-length float64 arrays per call)
+def _seg_t(self, a, b, pad=1.0):
+    i0, i1 = max(0, int((a - pad) * SR)), min(self.N, int((b + pad) * SR)); return i0, i1, (np.arange(i0, i1) / SR).astype(np.float32)
+def _env_seg(t, a, b, att, rel):
+    return (np.clip((t - a) / max(att, 1e-3), 0, 1) * np.clip((b - t) / max(rel, 1e-3), 0, 1)).astype(np.float32)
+def _wind_seg(self, a, b, g=0.3):
+    i0, i1, t = _seg_t(self, a, b); x = self.bp(self.noise(i1 - i0), 200, 900) * (0.6 + 0.4 * np.sin(2 * np.pi * 0.2 * t + np.sin(2 * np.pi * 0.07 * t) * 3))
+    x = x * _env_seg(t, a, b, 1.0, 1.0) * g / 1.2; pan = -0.2
+    self.L[i0:i1] += x * (1 - pan) ** 0.5; self.R[i0:i1] += x * (1 + pan) ** 0.5
+def _whisper_seg(self, a, b, g=0.3):
+    i0, i1, t = _seg_t(self, a, b); syl = np.clip(np.sin(2 * np.pi * 3.1 * t) * np.sin(2 * np.pi * 0.9 * t + 1), 0, 1) ** 1.5
+    x = self.bp(self.noise(i1 - i0), 1800, 7000) * syl * _env_seg(t, a, b, 0.3, 0.5) * g / 1.2; pan = -0.4
+    self.L[i0:i1] += x * (1 - pan) ** 0.5; self.R[i0:i1] += x * (1 + pan) ** 0.5
+def _drone_chunked(self, base=49, g=0.55, gaps=()):
+    zi = None; sos = butter(2, 180, "lowpass", fs=SR, output="sos")
+    from scipy.signal import sosfilt_zi
+    for i0 in range(0, self.N, 4_000_000):
+        i1 = min(self.N, i0 + 4_000_000); t = (np.arange(i0, i1) / SR)
+        nz = self.noise(i1 - i0)
+        if zi is None: zi = sosfilt_zi(sos) * 0
+        lpn, zi = sosfilt(sos, nz, zi=zi)
+        d = 0.22 * (np.sin(2*np.pi*base*t) + 0.8*np.sin(2*np.pi*base*1.055*t) + 0.3*np.sin(2*np.pi*base*2.01*t)) + 0.5 * lpn
+        v = np.clip(t/3, 0, 1) * (0.7 + 0.3*np.sin(2*np.pi*0.11*t)) * np.clip(1 + (t - self.dur*0.5)/self.dur, 1, 1.5)
+        for a, b, lvl in gaps: v *= np.where((t > a) & (t < b), lvl, 1.0)
+        v *= np.clip((self.dur - t)/2, 0, 1); x = (d * v * g / 1.2).astype(np.float32)
+        self.L[i0:i1] += x; self.R[i0:i1] += x
+def _write_light(self, vo_path, out):
+    N = self.N; vo = np.load(vo_path).astype(np.float32)[:N]; vo = np.pad(vo, (0, N - len(vo)))
+    ir = (self.rng.normal(0, 1, int(0.9*SR))*np.exp(-np.arange(int(0.9*SR))/SR*7)).astype(np.float32); ir /= np.abs(ir).sum()/6
+    vo = vo + 0.07 * oaconvolve(vo, ir)[:N].astype(np.float32)
+    c = np.cumsum(np.abs(vo), dtype=np.float64); ve = np.empty(N, np.float32); h = 2400
+    ve[:] = ((c[np.minimum(np.arange(N) + h, N - 1)] - c[np.maximum(np.arange(N) - h, 0)]) / 4800).astype(np.float32); del c
+    duck = 1 - 0.45 * np.clip(ve * 12, 0, 1); del ve
+    self.L *= duck; self.R *= duck; del duck
+    m = max(np.max(np.abs(self.L)), np.max(np.abs(self.R))); self.L /= m / 0.5; self.R /= m / 0.5; vo /= np.max(np.abs(vo)) / 0.75
+    k = np.tanh(1.1)
+    self.L = np.tanh((self.L + vo) * 1.1) / k; self.R = np.tanh((self.R + vo) * 1.1) / k; del vo
+    m = max(np.max(np.abs(self.L)), np.max(np.abs(self.R))) / 0.92
+    with wave.open(out, "wb") as w:
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)
+        for i0 in range(0, N, 2_000_000):
+            i1 = min(N, i0 + 2_000_000); fr = np.empty((i1 - i0, 2), np.int16)
+            fr[:, 0] = (self.L[i0:i1] / m * 32767).astype(np.int16); fr[:, 1] = (self.R[i0:i1] / m * 32767).astype(np.int16); w.writeframes(fr.tobytes())
+Mix.wind = _wind_seg; Mix.whisper_tex = _whisper_seg; Mix.drone = _drone_chunked; Mix.write = _write_light
