@@ -1,0 +1,7 @@
+kokoro.onnx
+voices.bin
+vo/*
+!vo/timeline.json
+work/
+audio.wav
+__pycache__/
