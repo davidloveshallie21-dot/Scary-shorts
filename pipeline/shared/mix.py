@@ -234,3 +234,39 @@ def _drip_steps(self, a, b, step=0.9, g=0.45):
             m_ = int(0.08 * SR); kk = np.arange(m_) / SR; f = 1400 + 900 * r.random()
             self.hit(s + 0.12 + j * r.uniform(0.08, 0.2), g * 0.35 * np.sin(2 * np.pi * f * (1 - 2.5 * kk) * kk) * np.exp(-kk * 60))
 Mix.stair_steps = _stair_steps; Mix.drip_steps = _drip_steps
+
+# ---- added for ep007 (The Extra Guest)
+def _scare_v4(kind, rng=None):
+    r = rng or np.random.default_rng(37)
+    def bp(x, lo, hi): return sosfilt(butter(2, [lo, hi], "bandpass", fs=SR, output="sos"), x)
+    def lp(x, f): return sosfilt(butter(2, f, "lowpass", fs=SR, output="sos"), x)
+    if kind == "wing_swarm":     # hundreds of papery moth wings: dense fluttering that swells and bursts toward you
+        n, k = _seg(2.4); x = np.zeros(n)
+        for j in range(90):      # each moth: a buzz of soft paper flaps at its own wingbeat rate
+            f = r.uniform(18, 46); ph = r.uniform(0, 1); g = r.uniform(0.3, 1.0)
+            flap = np.clip(np.sin(2 * np.pi * (f * k + ph)), 0, 1) ** 6
+            x += g * flap * bp(r.normal(0, 1, n), r.uniform(700, 1500), r.uniform(2500, 6000))
+        swell = np.minimum(1, k * 1.6) ** 1.5 * np.exp(-np.maximum(0, k - 1.5) * 2.2)
+        thump = lp(r.normal(0, 1, n), 120) * np.exp(-k * 6) * 4
+        return x / 20 * swell + 0.5 * thump
+    if kind == "flash_charge":   # an old camera flash charging (thin whine climbing) then a hard POP + crackle
+        n, k = _seg(1.9); T = 1.35
+        f = 1800 + 7200 * (k / T) ** 1.6
+        whine = np.sin(np.cumsum(2 * np.pi * f / SR)) * (k < T) * np.minimum(1, k * 3) * (0.25 + 0.75 * k / T)
+        pop = (r.normal(0, 1, n) * np.exp(-np.maximum(0, k - T) * 40) + 1.5 * lp(r.normal(0, 1, n), 200) * np.exp(-np.maximum(0, k - T) * 9)) * (k >= T)
+        tick = bp(r.normal(0, 1, n), 3000, 9000) * (r.random(n) > 0.995) * (k >= T) * np.exp(-np.maximum(0, k - T) * 4)
+        return 0.35 * whine + pop + 0.6 * tick
+    return None
+_old_scare_sound_v3 = scare_sound
+def scare_sound(kind, rng=None):
+    v = _scare_v4(kind, rng)
+    return v if v is not None else _old_scare_sound_v3(kind, rng)
+SCARES = SCARES + ("wing_swarm", "flash_charge")
+def _flutter(self, a, b, g=0.2):
+    """soft moth fluttering against a lampshade (bed texture)"""
+    n = int((b - a) * SR); k = np.arange(n) / SR; x = np.zeros(n)
+    for j in range(6):
+        f = self.rng.uniform(20, 38); on = (np.sin(2 * np.pi * self.rng.uniform(0.3, 0.9) * k + j) > 0.2)
+        x += np.clip(np.sin(2 * np.pi * f * k), 0, 1) ** 6 * on * self.bp(self.noise(n), 900, 4000)
+    self.hit(a, (x / 4 * np.minimum(1, k * 2) * np.minimum(1, (k[-1] - k) * 2)).astype(np.float32), g)
+Mix.flutter = _flutter

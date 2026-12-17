@@ -333,6 +333,22 @@ def person(st: Look, pose="idle", eyes="open", mouth="closed", look=(0.0, 0.0), 
             t.poly(P(outer + inner), hc, 0); HAIR_POLY.append(outer + inner); t.line(P(outer), INK, LINE); t.line(P(inner + [outer[0]]), INK, 1); t.line(P([outer[-1], inner[0]]), INK, LINE)
             t.line(P([(-90, -160), (-30, -196), (30, -198)]), hl, 4)
             strands((0, -206), [(-100, -60), (-60, -92), (0, -94), (60, -92), (100, -60)])
+    elif st.hair_style == "bun":   # (ep007) hair pulled back smooth into a round bun on the crown
+        t.ell((X(-74), Y(-300), X(74), Y(-176)), hc, LINE, INK)                         # the bun
+        for k in range(4): t.arc((X(-58 + k * 8), Y(-286 + k * 6), X(58 - k * 8), Y(-190 - k * 4)), 200 + k * 20, 340 + k * 10, hd, 1)
+        t.line(P([(-50, -262), (-10, -286), (30, -280)]), hl, 4)
+        outer = [(-122, 20), (-132, -90), (-108, -170), (-50, -212), (0, -220), (50, -212), (108, -170), (132, -90), (122, 20)]
+        inner = [(110, 14), (110, -60), (96, -100), (60, -128), (0, -136), (-60, -128), (-96, -100), (-110, -60), (-110, 14)]
+        t.poly(P(outer + inner), hc, 0); HAIR_POLY.append(outer + inner); t.line(P(outer), INK, LINE); t.line(P(inner + [outer[0]]), INK, 1); t.line(P([outer[-1], inner[0]]), INK, LINE)
+        t.line(P([(-96, -160), (-40, -200), (20, -204)]), hl, 5)
+        strands((0, -214), [(-112, -10), (-100, -96), (-50, -130), (50, -130), (100, -96), (112, -10)])
+        t.shadow(P([(-110, -60), (-96, -100), (-60, -128), (0, -136), (60, -128), (96, -100), (110, -60), (104, -48), (60, -114), (0, -122), (-60, -114), (-104, -48)]), 60)
+    if st.glasses:   # (ep007) thin round frames
+        for s in (-1, 1):
+            t.ell((X(s * 52 - 46), Y(-46), X(s * 52 + 46), Y(36)), None, FINE + 1, (60, 44, 36))
+            t.line(P([(s * 30, -40), (s * 46, -26)]), (255, 255, 255), 2)
+        t.line(P([(-8, -10), (0, -16), (8, -10)]), (60, 44, 36), FINE + 1)
+        for s in (-1, 1): t.line(P([(s * 98, -10), (s * 116, -16)]), (60, 44, 36), FINE + 1)
     # ---------------- arms / hands by pose
     def hand(x, y, s=1, size=1.0, curl=0.0): _hand(x, y, size * 1.15, 0, -s)
     AW = B["aw"]   # this character's arm thickness

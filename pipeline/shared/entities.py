@@ -176,3 +176,70 @@ def many_eyes(opened=0):
             c.stroke([(x - 24 * s, y), (x, y + 6 * s), (x + 24 * s, y)], 1.6, SKS)   # closed slit waiting to open
     c.stroke([(470, 470), (500, 476), (530, 470)], 1.6) if opened < 6 else None
     return c.done()
+
+# ---------------------------------------------------------------- added for ep007 (The Extra Guest)
+def moth(c, x, y, s=1.0, rot=0.0, col=(206, 196, 172), spots=True, open_=1.0):
+    """one pale moth drawn on a Canvas: two pairs of furry wings with eyespots, dark body; open_ 0..1 = wing spread"""
+    ca, sa = math.cos(math.radians(rot)), math.sin(math.radians(rot))
+    def P(pts): return [(x + (px * ca - py * sa) * s, y + (px * sa + py * ca) * s) for px, py in pts]
+    w = 0.45 + 0.55 * open_; dk = sh(col, 0.72)
+    for sd in (-1, 1):
+        c.shape(P([(0, -4), (sd * 30 * w, -22), (sd * 44 * w, -6), (sd * 34 * w, 6), (sd * 6, 4)]), col, 1.0)           # fore wing
+        c.shape(P([(0, 4), (sd * 26 * w, 10), (sd * 24 * w, 24), (sd * 8 * w, 22)]), dk, 1.0)                              # hind wing
+        c.stroke(P([(sd * 6, -2), (sd * 34 * w, -8)]), 0.7, sh(col, 0.55))
+        if spots: c.ell(tuple(v for v in (x + (sd * 26 * w * ca) * s - 5 * s, y + (sd * 26 * w * sa) * s - 5 * s - 4 * s * ca, x + (sd * 26 * w * ca) * s + 5 * s, y + (sd * 26 * w * sa) * s + 5 * s - 4 * s * ca)), (40, 30, 28))
+    c.shape(P([(0, -16), (5, -6), (4, 18), (0, 24), (-4, 18), (-5, -6)]), (70, 58, 48), 0.8)
+    c.stroke(P([(-2, -16), (-10, -28)]), 0.8); c.stroke(P([(2, -16), (10, -28)]), 0.8)
+
+@functools.lru_cache(maxsize=24)
+def moth_groom(frame=0, spread=0.0, lean=0.0):
+    """the Moth Groom: a gaunt figure in an old-fashioned black wedding tailcoat (high wing collar, wilted white boutonniere,
+    long gray-gloved fingers) whose head is a packed swarm of pale moths. Two big moths sit where eyes should be, their
+    eyespots staring. frame = animation frame (moths shuffle and flutter), spread 0..1 = the head bursts apart."""
+    c = Canvas(W_, H_); r = np.random.default_rng(frame); r0 = np.random.default_rng(1)
+    COAT, COAT_S, SHIRT = (22, 20, 26), (12, 10, 14), (214, 206, 190)
+    cx = 500 + lean * 30
+    # tailcoat: narrow shoulders sloping too far down, long tails
+    c.shape([(cx - 150, 600), (cx - 210, 690), (cx - 215, 1000), (cx - 205, 1500), (cx + 205, 1500), (cx + 215, 1000), (cx + 210, 690), (cx + 150, 600), (cx + 60, 560), (cx - 60, 560)], COAT, 2.6)
+    c.shape([(cx + 60, 600), (cx + 210, 690), (cx + 240, 1000), (cx + 250, 1500), (cx + 150, 1500), (cx + 140, 1000)], COAT_S, 0)
+    c.shape([(cx - 60, 560), (cx + 60, 560), (cx + 40, 900), (cx, 960), (cx - 40, 900)], SHIRT, 2)                       # shirt front
+    for k in range(4): c.ell((cx - 6, 640 + k * 70, cx + 6, 652 + k * 70), (40, 36, 40))                              # studs
+    c.shape([(cx - 66, 548), (cx - 20, 600), (cx - 70, 610)], SHIRT, 1.6, smooth=False); c.shape([(cx + 66, 548), (cx + 20, 600), (cx + 70, 610)], SHIRT, 1.6, smooth=False)   # wing collar
+    c.shape([(cx - 40, 596), (cx, 610), (cx + 40, 596), (cx + 40, 626), (cx, 614), (cx - 40, 626)], (30, 26, 30), 1.4)   # bow tie
+    for sd in (-1, 1):   # lapels
+        c.shape([(cx + sd * 60, 560), (cx + sd * 150, 620), (cx + sd * 110, 760), (cx + sd * 50, 900), (cx + sd * 44, 700)], (30, 28, 36), 1.8)
+        c.stroke([(cx + sd * 120, 640), (cx + sd * 80, 820)], 1.2, (46, 42, 52))
+    # wilted boutonniere (dead white flower, petals drooping)
+    bx, by = cx - 120, 700
+    for k in range(5): a = math.radians(60 + k * 30); c.shape([(bx, by), (bx + 34 * math.cos(a) - 8, by + 40 * math.sin(a)), (bx + 34 * math.cos(a) + 8, by + 44 * math.sin(a))], (196, 190, 168), 1.2)
+    c.stroke([(bx, by), (bx + 10, by + 60)], 2, (70, 80, 50))
+    # arms hanging too long, gray gloves with long fingers
+    for sd in (-1, 1):
+        c.shape([(cx + sd * 200, 680), (cx + sd * 250, 900), (cx + sd * 262, 1180), (cx + sd * 214, 1190), (cx + sd * 200, 920), (cx + sd * 160, 760)], COAT, 2.2)
+        hx, hy = cx + sd * 240, 1190
+        c.shape([(hx - 30, hy), (hx + 30, hy), (hx + 28, hy + 50), (hx - 28, hy + 50)], (150, 146, 140), 1.6)
+        for f in range(4): c.shape([(hx - 26 + f * 16, hy + 44), (hx - 18 + f * 16, hy + 44), (hx - 15 + f * 16 + sd * 6, hy + 130 + (f % 2) * 22), (hx - 20 + f * 16 + sd * 6, hy + 150 + (f % 2) * 22), (hx - 27 + f * 16 + sd * 6, hy + 128 + (f % 2) * 22)], (150, 146, 140), 1.2, smooth=True)
+    c.shape([(cx - 40, 470), (cx + 40, 470), (cx + 46, 566), (cx - 46, 566)], (60, 54, 50), 1.8)                          # neck: dark, dry, covered in clinging moths
+    # the head: a packed, lumpy swarm of moths in the shape of a head (darker ones underneath)
+    c.shape([(cx - 110, 380), (cx - 96, 280), (cx - 40, 236), (cx + 40, 236), (cx + 96, 280), (cx + 110, 380), (cx + 80, 470), (cx, 500), (cx - 80, 470)], (52, 46, 40), 0)
+    pts = []
+    for k in range(140):
+        a = r0.uniform(0, 2 * math.pi); d = math.sqrt(r0.uniform(0, 1))
+        pts.append((cx + 88 * d * math.cos(a), 368 + 112 * d * math.sin(a), r0.uniform(0, 360), r0.uniform(0.55, 0.95)))
+    pts.sort(key=lambda p: p[3])
+    for (x, y, rot, s) in pts:
+        jx, jy = r.uniform(-4, 4), r.uniform(-4, 4); dx, dy = x - cx, y - 370
+        x2, y2 = x + jx + dx * spread * 2.4, y + jy + dy * spread * 2.4
+        tone = int(150 + 70 * s); col = (tone, int(tone * 0.95), int(tone * 0.83))
+        moth(c, x2, y2, s * (1 + spread * 0.8), rot + r.uniform(-25, 25), col, True, r.uniform(0.6, 1.0) if spread < 0.1 else r.uniform(0.2, 1.0))
+    # the "eyes": two large moths whose eyespots stare out of the swarm
+    if spread < 0.5:
+        for sd in (-1, 1):
+            ex, ey = cx + sd * 44 + r.uniform(-2, 2), 360 + r.uniform(-2, 2)
+            moth(c, ex, ey, 1.45, 90 * sd, (226, 214, 186), False, 1.0)
+            c.ell((ex - 13, ey - 13, ex + 13, ey + 13), (236, 226, 196), 1.4); c.ell((ex - 8, ey - 8, ex + 8, ey + 8), (10, 8, 8)); c.ell((ex - 4, ey - 6, ex, ey - 2), (250, 250, 250))
+    # loose moths escaping around the head
+    for k in range(10 + int(spread * 40)):
+        a = r.uniform(0, 2 * math.pi); d = r.uniform(150, 230) + spread * 380
+        moth(c, cx + d * math.cos(a), 370 + d * 0.9 * math.sin(a), r.uniform(0.5, 0.9) * (1 + spread), r.uniform(0, 360), (200, 192, 168), True, r.uniform(0.2, 1))
+    return c.done()

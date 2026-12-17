@@ -1,0 +1,6 @@
+kokoro.onnx
+voices.bin
+work/
+*.wav
+vo/raw*
+vo/fx*
