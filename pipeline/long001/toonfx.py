@@ -218,3 +218,16 @@ def film(fr):
     out = np.empty_like(fr)
     for i in range(3): out[..., i] = cv2.LUT(fr[..., i], LUT[i])
     return out
+
+# ---------------------------------------------------------------- moody look (owner reference): muted colors + one soft pool of light
+_POOL = {}
+def moody(fr, cx=0.5, cy=0.42, desat=0.35, dark=0.5):
+    key = (round(cx, 2), round(cy, 2), dark)
+    if key not in _POOL:
+        h, w = fr.shape[:2]; yy, xx = np.mgrid[0:h // 4, 0:w // 4].astype(np.float32)
+        d = np.sqrt(((xx - cx * w / 4) / (w / 4 * 0.55)) ** 2 + ((yy - cy * h / 4) / (h / 4 * 0.75)) ** 2)
+        pool = 1 - dark * np.clip(d - 0.35, 0, 1) ** 1.3
+        _POOL[key] = cv2.resize(pool.astype(np.float32), (w, h))[..., None]
+    g = cv2.cvtColor(fr, cv2.COLOR_RGB2GRAY)[..., None].astype(np.float32)
+    out = (fr.astype(np.float32) * (1 - desat) + g * desat) * _POOL[key]
+    return np.clip(out, 0, 255).astype(np.uint8)

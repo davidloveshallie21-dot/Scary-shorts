@@ -8,6 +8,16 @@ from toonkit import W, H, ease, lerp, fade, shake
 import long1art as A
 from long1art import put
 import toonfx as X
+import realtoon as RTN
+RT = __import__('os').environ.get('RT', '1') == '1'   # new character drawing style (owner reference)
+L_INES = RTN.Look(female=True, skin=(206, 176, 150), hair=(30, 26, 30), hair_style="bob", hair_streak=(178, 178, 186), top=(58, 76, 64), top_style="jacket", badge=True, lips=(160, 74, 76))
+L_COPY = RTN.Look(female=True, skin=(150, 158, 160), hair=(30, 26, 30), hair_style="bob", hair_streak=(178, 178, 186), top=(58, 76, 64), top_style="jacket", badge=True, monster=True)
+L_WALT = RTN.Look(female=False, skin=(214, 192, 176), hair=(190, 190, 186), hair_style="short", cap=(46, 54, 74), top=(104, 82, 62), top_style="coat", top2=(150, 52, 48), age=70, mustache=(214, 212, 206), iris=(90, 110, 130))
+POSE_RT = {"idle": "idle", "flash": "flash", "phone": "phone", "scared": "scared", "touch": "hand_cheek"}
+MOUTH_RT = {"closed": "closed", "open": "talk", "gasp": "gasp", "smile": "smile", "grin": "grin"}
+def rt_ines(po, e, mo, lk, copy):
+    br = "worried" if e == "wide" or mo == "gasp" else "neutral"
+    return RTN.person(L_COPY if copy else L_INES, POSE_RT.get(po, "idle"), e if e in ("open", "wide", "half", "closed", "down") else "open", MOUTH_RT.get(mo, "closed"), lk, br)
 A.FLAT = True  # faces drawn in flat color: no shading on faces
 OCC_I = ((26, 22, 28), (196, 146, 110)); OCC_W = ((40, 52, 80), (30, 40, 64), (232, 196, 176), (236, 236, 232))
 FX = __import__('os').environ.get('FX', '1') == '1'  # polish layer (set FX=0 for the old look)
@@ -59,8 +69,11 @@ def IN(hx, hy, sc=0.8, pose="idle", eyes="open", mouth="closed", look=(0, 0), fl
         po = pose(u) if callable(pose) else pose; r_ = rot(t) if callable(rot) else rot
         if FX:
             if not noblink: e = X.blink_eyes(e, t, 0.4); lk = X.eye_darts(lk, t, 0.4, 0.2)
-            if speak: mo = SPEECH.mouth(t, ("closed", "open", "gasp"))
-            X.put_actor(lay, A.ines(po, e, mo, lk, copy), x - 380 * sc, y - 420 * sc, sc, X.breath(t, 0.4) if not noblink else (1, 1, 0, 0), alpha, fl, r_)
+            if speak: mo = SPEECH.mouth(t, ("closed", "open", "open"))
+            if RT:
+                s2 = sc * 1.08
+                X.put_actor(lay, rt_ines(po, e, mo, lk, copy), x + 380 * sc - 500 * s2, y + 420 * sc - 400 * s2, s2, X.breath(t, 0.4) if not noblink else (1, 1, 0, 0), alpha, fl, r_)
+            else: X.put_actor(lay, A.ines(po, e, mo, lk, copy), x - 380 * sc, y - 420 * sc, sc, X.breath(t, 0.4) if not noblink else (1, 1, 0, 0), alpha, fl, r_)
             return lay
         if not noblink and e in ("open", "wide", "half") and blink(t): e = "closed"
         if speak and talk(t): mo = "open"
@@ -79,7 +92,11 @@ def WA(hx, hy, sc=0.85, eyes="open", mouth="closed", look=(0, 0), phone=False, s
             if e in ("open", "half") and blink(t, 1.3, 3.9): e = "closed"
             mo = "open" if speak and talk(t) else mouth
         spr = A.walt_black() if (black_at is not None and u > black_at) else (A.walt_phone(e, mo, lk) if phone else A.walt(e, mo, lk))
-        if FX: X.put_actor(lay, spr, x - 380 * sc, hy - 420 * sc, sc, X.breath(t, 1.9), al)
+        if FX and RT:
+            s2 = sc * 1.08; mo2 = {"open": "talk"}.get(mo, "closed")
+            sp2 = RTN.person(L_WALT, "phone" if phone else "idle", e if e in ("open", "half", "closed") else "open", mo2, lk, "worried" if phone else "neutral")
+            X.put_actor(lay, sp2, x + 380 * sc - 500 * s2, hy + 420 * sc - 400 * s2, s2, X.breath(t, 1.9), al)
+        elif FX: X.put_actor(lay, spr, x - 380 * sc, hy - 420 * sc, sc, X.breath(t, 1.9), al)
         else: put(lay, spr, x - 380 * sc, hy - 420 * sc, sc, al)
         return lay
     f.person = True; return f
@@ -526,6 +543,7 @@ def render(t):
         elif atm == "dust": fr = X.dust(fr, t)
         if atm: fr = X.bloom(fr)
         fr = X.film(fr)
+        if RT: fr = X.moody(fr, dark=0.45 if red == 0 else 0.3)
     for f in fx: fr = f(fr, t, u)
     if t - t0 < 0.2 and k > 0: fr = fade(fr, 0.35 + 0.65 * (t - t0) / 0.2)
     if END0 - 0.5 < t: fr = fade(fr, (END0 - t) / 0.5)
