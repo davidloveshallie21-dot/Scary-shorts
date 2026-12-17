@@ -1,11 +1,26 @@
 # Night Shift Tales – daily Short pipeline
 
+## SERIAL MODE (from 2026-12-17, owner request) — overrides the VARIETY RULES below
+The owner wants ONE continuous story told in chapters, so he can edit all chapters together into one long video (15+ min).
+Both daily runs (4:07 PM ET auto-posted chapter, 7:13 PM ET chapter the owner posts by hand) make the NEXT chapter of the current series.
+- **SERIES.md is the story bible.** It holds: series title + slug, status (RUNNING / FINISHED), the full planned arc (12-14 chapters of 70-90 s ≈ 15-20 min total, beginning/middle/end, where each chapter's scare goes), the main character's look + sprite function, creature designs, palette, sets already built, recurring sounds, and a chapter log.
+- **Chapter log (most important):** after each chapter record its number, episode number, title, a 2-3 line summary, and a precise HANDOFF for the next run: the exact last narration line, what the final frame shows (set, character position/pose/expression, camera framing, lighting, time of night), and what happens next in the arc.
+- **Continuity:** a chapter starts EXACTLY where the previous one ended: same set, same character pose/expression, same lighting, same framing for the first shot (so the cut is seamless), continuing the action. No recap, no "previously", no "Part N" in the narration, no fade-in from black at the start. Still hook in the first 2 seconds by continuing the tension.
+- **Shared art:** all art for the series lives in `pipeline/<series-slug>/seriesart.py` (character, creature, sets) plus a copy of toonkit.py/make_vo3.py/mix.py. Each chapter folder `pipeline/ep<NNN>/` imports it (sys.path) and ADDS new sets to seriesart.py instead of redrawing existing ones, so the characters look identical in every chapter. Same narrator (am_michael) and same grade/palette all series long.
+- **Each chapter ends on a cliffhanger** (hold the final shot ~1 s, narration finished). Vary the scare structure chapter to chapter (early scare, fake-out, two scares, quiet dread) and keep escalating across the arc. The last planned chapter resolves the story; then set status FINISHED and the next run starts a new series (new character, creature, setting, palette per the VARIETY RULES).
+- **Two files per chapter:**
+  - `videos/ep<NNN>-<slug>-clean.mp4` — for the owner's long edit: NO end card, no fade to black at the end (last frame held ~1 s).
+  - `videos/ep<NNN>-<slug>.mp4` — the Short to post: the same video + a ~3 s end card ("NIGHT SHIFT TALES" / "The story continues..." / FOLLOW). This is the one uploaded/posted.
+  Both 1080x1920 30fps, over 65 s, under 100 MB. Render once and make the Short by concatenating an end-card clip onto the clean video (no second full render).
+- YouTube/TikTok titles may say "Part N" (e.g. "The Night Ferry - Part 3 #shorts #horror"); the narration must not.
+- Log every chapter in EPISODES.md as usual (premise column starts with "<Series title> ch N:").
+
 ## LENGTH (from 2026-12-16): TikTok-eligible
 Every episode must be MORE than 60 seconds so it qualifies for TikTok's Creator Rewards (owner posts to TikTok by hand; we only auto-post to YouTube).
 Target a total video length of 70-90 seconds (narration ~65-85 s + end card). Hard limits: at least 65 s total, at most 170 s (YouTube Shorts cap is 3 min).
 Longer stories need more scenes and more visual change: a new shot or camera move every 3-6 seconds so it never sits still. Render takes roughly 15-20 minutes at this length.
 
-## VARIETY RULES (owner request — keep episodes unpredictable)
+## VARIETY RULES (owner request — keep episodes unpredictable) — apply BETWEEN series; inside a series see SERIAL MODE
 - Do NOT reuse the same main character every time. Design a new protagonist for most stories (different age, gender, look, job, setting) using the same drawing style; the night clerk `clerk()` is only for occasional returns.
 - Do NOT always put the scare at the end. Vary the structure: an early jump scare in the first 10 seconds then a slow-burn ending; a fake-out scare mid-story then the real one; a quiet, unsettling ending with no jump scare at all; two scares; a final twist that is creepy rather than loud. Don't use the same structure two episodes in a row, and note the structure used in EPISODES.md.
 - Vary settings, creatures, color palettes and endings (not always "Follow for Part N").
@@ -43,7 +58,7 @@ Log every episode in `EPISODES.md` so stories never repeat.
 - Hide captions on the jump scare and end card (`caption=t < scare_start`).
 
 ## Limits
-- TWO episodes a day (from 2026-12-16): the afternoon run (4:07 PM ET) makes one and auto-uploads it to YouTube (never post before 4:00 PM ET - owner rule); the evening run (7:13 PM ET) makes another, does NOT upload it, and logs it in EPISODES.md as "EVENING - owner posts by hand" (owner posts it to YouTube + TikTok). Each run must avoid the premise, character and scare structure of the run before it.
+- TWO episodes a day (from 2026-12-16): the afternoon run (4:07 PM ET) makes one and auto-uploads it to YouTube (never post before 4:00 PM ET - owner rule); the evening run (7:13 PM ET) makes another, does NOT upload it, and logs it in EPISODES.md as "EVENING - owner posts by hand" (owner posts it to YouTube + TikTok). In SERIAL MODE each run makes the next chapter of the current series (see SERIAL MODE).
 - Windsor.ai free plan: **1 YouTube upload per day** (resets midnight Pacific). Upload only one video per run.
 - Videos must be under 100 MB for Windsor.ai.
 
