@@ -53,31 +53,61 @@ def person(st: Look, pose="idle", eyes="open", mouth="closed", look=(0.0, 0.0), 
     W_, H_ = 1000, 1400; t = RT(W_, H_); t.smooth = True; cx, cy = 500, 400
     X = lambda x: cx + x; Y = lambda y: cy + y; P = lambda pts: [(X(x), Y(y)) for x, y in pts]
     f = st.female; sk = st.skin; skd = _sk(sk, 0.8)
-    sw = 205 if f else 245        # shoulder half-width
+    from rt2 import spline as _spl
+    HAND = [(-22, 46), (-26, 6), (-24, -22), (-25, -58), (-20, -66), (-14, -60), (-12, -28), (-9, -68), (-3, -76), (3, -68), (2, -30),
+            (5, -66), (11, -72), (16, -64), (13, -28), (16, -52), (21, -56), (25, -49), (22, -14), (30, -12), (40, -30), (46, -26), (38, 4), (24, 36), (8, 50)]
+    def _hand(x, y, s=1.0, rot=0.0, side=1):
+        a = math.radians(rot); T = lambda u, v: (x + side * (u * math.cos(a) - v * math.sin(a)) * s, y + (u * math.sin(a) + v * math.cos(a)) * s)
+        sm = t.smooth; t.smooth = False
+        t.poly(_spl([T(u, v) for u, v in HAND]), sk, FINE, INK)
+        t.line(_spl([T(-14, 14), T(4, 22), T(20, 12)], False), _sk(sk, 0.62), 1)
+        t.smooth = sm
+    def hand_down(x, y, s, size): _hand(x, y, size, 180 + s * 4, -s)
     # ---------------- back hair (behind body)
     if st.hair_style == "long":
         t.poly(P([(-150, -120), (-175, 120), (-190, 330), (-150, 420), (150, 420), (190, 330), (175, 120), (150, -120)]), st.hair, LINE, INK)
-    # ---------------- torso / clothes
-    tor = P([(-sw, 280), (-sw + 30, 236), (-70, 205), (70, 205), (sw - 30, 236), (sw, 280), (sw + 12, 520), (sw - 18, 1000), (-sw + 18, 1000), (-sw - 12, 520)])
-    t.poly(tor, st.top, LINE, INK)
+    # ---------------- torso / clothes: gendered proportions, waist, chest, arms with shoulders + elbows
+    if f: B = dict(sho=150, dlt=172, pit=124, chest=138, waist=106, hip=150, eo=186, ei=150, wo=200, wi=160)
+    else: B = dict(sho=214, dlt=242, pit=178, chest=194, waist=164, hip=170, eo=252, ei=200, wo=258, wi=206)
+    sw = B["sho"]; TOPC = st.top
+    tor = P([(-64, 205), (-sw + 26, 232), (-sw, 280), (-B["chest"], 380), (-B["chest"] + 4, 480), (-B["waist"], 680), (-B["hip"], 960), (-B["hip"] - 4, 1000),
+             (B["hip"] + 4, 1000), (B["hip"], 960), (B["waist"], 680), (B["chest"] - 4, 480), (B["chest"], 380), (sw, 280), (sw - 26, 232), (64, 205)])
+    t.poly(tor, TOPC, LINE, INK)
+    t.shadow(P([(B["chest"] * 0.5, 300), (B["chest"], 380), (B["chest"] - 4, 480), (B["waist"], 680), (B["hip"], 960), (B["hip"], 1000), (B["hip"] * 0.55, 1000), (B["waist"] * 0.55, 680), (B["chest"] * 0.55, 480)]), 120)
+    if f:   # bust: two under-curves + small shadow crescents; waist pull lines
+        for s in (-1, 1):
+            t.line(P([(s * 122, 410), (s * 112, 470), (s * 72, 494), (s * 26, 482)]), INK, FINE)
+            t.shadow(P([(s * 116, 466), (s * 72, 494), (s * 26, 484), (s * 66, 512), (s * 108, 496)]), 150)
+            t.line(P([(s * (B["waist"] - 2), 640), (s * (B["waist"] - 30), 690)]), INK, 1)
+    else:   # broad flat chest: pec lines + small shadows
+        for s in (-1, 1):
+            t.line(P([(s * 150, 410), (s * 100, 428), (s * 40, 430), (s * 10, 422)]), INK, 1)
+            t.shadow(P([(s * 150, 412), (s * 100, 430), (s * 40, 432), (s * 12, 424), (s * 40, 446), (s * 100, 446), (s * 150, 428)]), 100)
     if st.top_style in ("tshirt", "sweater", "hoodie"):
         t.arc((X(-78), Y(170), X(78), Y(262)), 10, 170, INK, FINE); t.arc((X(-70), Y(186), X(70), Y(250)), 10, 170, _sk(st.top, 0.7), FINE)  # crew neck seam
+        t.line(P([(-B["hip"] + 6, 900), (B["hip"] - 6, 900)]), _sk(TOPC, 0.6), 1)  # hem
     if st.top_style in ("jacket", "coat"):
         t.smooth = False
         t.poly(P([(-62, 205), (0, 330), (62, 205)]), st.top2, FINE, INK)
-        t.poly(P([(-80, 210), (-8, 360), (-60, 470), (-120, 250)]), _sk(st.top, 0.9), FINE, INK)
-        t.poly(P([(80, 210), (8, 360), (60, 470), (120, 250)]), _sk(st.top, 0.9), FINE, INK)
-        t.line(P([(0, 360), (0, 1000)]), INK, FINE)
+        t.poly(P([(-74, 208), (-6, 350), (-30, 420), (-96, 300), (-122, 292), (-106, 240)]), _sk(st.top, 0.9), FINE, INK)
+        t.poly(P([(74, 208), (6, 350), (30, 420), (96, 300), (122, 292), (106, 240)]), _sk(st.top, 0.82), FINE, INK)
+        t.line(P([(0, 350), (0, 1000)]), INK, FINE)
         if st.badge:
-            t.poly(P([(-150, 400), (-112, 392), (-108, 440), (-130, 462), (-152, 440)]), (190, 192, 196), FINE, INK)
+            t.poly(P([(-112, 380), (-80, 374), (-76, 414), (-94, 430), (-114, 414)]), (190, 192, 196), FINE, INK)
         if st.top_style == "coat":
-            for k in range(3): t.ell((X(-10), Y(560 + k * 110), X(10), Y(580 + k * 110)), (40, 32, 26), 1, INK)
+            for k in range(3): t.ell((X(-10), Y(520 + k * 140), X(10), Y(538 + k * 140)), (40, 32, 26), 1, INK)
         t.smooth = True
-    # fold lines + soft fold shadows
-    for s in (-1, 1):
-        t.line(P([(s * (sw - 30), 300), (s * (sw - 10), 460), (s * (sw - 40), 640)]), INK, FINE)
-        t.shadow(P([(s * (sw + 12), 520), (s * (sw - 20), 300), (s * (sw - 64), 520), (s * (sw - 70), 1000), (s * (sw - 18), 1000)]), 80)
-    t.line(P([(-120, 620), (-40, 660)]), INK, 1); t.line(P([(60, 700), (140, 680)]), INK, 1)
+    t.line(P([(-60, 760), (10, 800)]), INK, 1); t.line(P([(40, 860), (110, 840)]), INK, 1)  # body folds
+    def arm(s):
+        pts = [(s * (sw - 26), 240), (s * (sw - 2), 256), (s * (B["dlt"] - 6), 290), (s * B["dlt"], 340), (s * B["eo"], 560), (s * B["wo"], 790),
+               (s * B["wi"], 796), (s * B["ei"], 570), (s * B["pit"], 360)]
+        t.poly(P(pts), TOPC, LINE, INK)
+        t.line(P([(s * (sw - 18), 254), (s * (B["dlt"] - 20), 294), (s * (B["dlt"] - 24), 340)]), _sk(TOPC, 0.6), 1)  # shoulder seam
+        t.line(P([(s * (B["eo"] - 2), 550), (s * (B["eo"] - 22), 566), (s * (B["eo"] - 36), 560)]), INK, 1)  # elbow crease
+        t.line(P([(s * (B["eo"] - 10), 620), (s * (B["eo"] - 6), 700)]), INK, 1)
+        if s > 0: t.shadow(P([(s * B["dlt"], 340), (s * B["eo"], 560), (s * B["wo"], 790), (s * (B["wo"] - 18), 792), (s * (B["eo"] - 18), 560), (s * (B["dlt"] - 18), 340)]), 120)
+        t.poly(P([(s * (B["wo"] + 2), 778), (s * (B["wi"] - 2), 784), (s * (B["wi"] - 2), 810), (s * (B["wo"] + 2), 806)]), _sk(TOPC, 0.85), FINE, INK)  # cuff
+        hand_down(X(s * (B["wo"] + B["wi"]) / 2), Y(850), s, 0.95 if f else 1.08)
     # ---------------- neck + collarbones
     nw = 44 if f else 60
     t.poly(P([(-nw, 110), (nw, 110), (nw + 8, 220), (0, 250), (-nw - 8, 220)]), sk, LINE, INK)
@@ -107,26 +137,29 @@ def person(st: Look, pose="idle", eyes="open", mouth="closed", look=(0.0, 0.0), 
         if eyes == "closed":
             t.arc((X(ex - 34), Y(ey - 18), X(ex + 34), Y(ey + 16)), 15, 165, INK, LINE); continue
         top = {"wide": -30, "half": -6, "down": -4}.get(eyes, -22); bot = 22 if eyes != "wide" else 26
-        t.ell((X(ex - 36), Y(ey + top), X(ex + 36), Y(ey + bot)), (232, 230, 226), FINE, INK)
+        t.poly(P([(ex - 38, ey + 2), (ex - 14, ey + top), (ex + 16, ey + top - 1), (ex + 38, ey), (ex + 14, ey + bot), (ex - 14, ey + bot)]), (232, 230, 226), FINE, INK)
         px = ex + lx * 14 + (0 if eyes != "down" else 0); py = ey + (top + bot) / 2 + ly * 6 + (8 if eyes == "down" else 0)
-        pr = 7 if eyes == "wide" else 9
+        pr = 8 if eyes == "wide" else 10
         t.ell((X(px - pr), Y(py - pr), X(px + pr), Y(py + pr)), (16, 14, 16), 0)
         t.ell((X(px - 2), Y(py - 5), X(px + 3), Y(py)), (250, 250, 250), 0)
         if eyes in ("half", "down"):
             t.poly(P([(ex - 40, ey + top - 30), (ex + 40, ey + top - 30), (ex + 40, ey + top + 10), (ex - 40, ey + top + 10)]), _sk(sk, 0.86), 0)
             t.line(P([(ex - 37, ey + top + 9), (ex, ey + top + 4), (ex + 37, ey + top + 9)]), INK, LINE)
         else:
-            t.arc((X(ex - 37), Y(ey + top - 2), X(ex + 37), Y(ey + bot + 4)), 190, 350, INK, LINE + 1)  # heavy upper lid
+            t.line(P([(ex - 40, ey + 3), (ex - 14, ey + top - 1), (ex + 16, ey + top - 2), (ex + 40, ey)]), INK, LINE + 1)  # heavy upper lid
+            t.line(P([(ex - 26, ey + top - 12), (ex, ey + top - 16), (ex + 26, ey + top - 12)]), _sk(sk, 0.66), 1)  # lid crease
         if f: t.line(P([(ex + s * 34, ey + top + 10), (ex + s * 46, ey + top + 2)]), INK, FINE)
     # brows
     bw = 5 if f else 9; bc = (st.hair if st.age < 55 else (150, 148, 144))
     for s in (-1, 1):
         inner = {"worried": -60, "angry": -40, "raised": -72}.get(brows, -52); outer = {"worried": -46, "angry": -62, "raised": -66}.get(brows, -56)
         t.poly(P([(s * 16, inner), (s * 52, inner - 10 + (outer - inner) * 0.3), (s * 92, outer), (s * 90, outer + bw), (s * 52, inner - 10 + bw + (outer - inner) * 0.3), (s * 18, inner + bw)]), bc, 1, INK)
-    # nose
-    t.line(P([(-8, 0), (-14, 50)]), _sk(sk, 0.6), FINE)
-    t.arc((X(-24), Y(46), X(24), Y(74)), 10, 170, INK, FINE)
-    t.ell((X(-16), Y(56), X(-6), Y(64)), _sk(sk, 0.45), 0); t.ell((X(6), Y(56), X(16), Y(64)), _sk(sk, 0.45), 0)
+    # nose: bridge, tip, nostril wings (no dots)
+    t.line(P([(-6, -4), (-12, 30), (-16, 48)]), _sk(sk, 0.62), FINE)
+    t.line(P([(-24, 50), (-28, 60), (-18, 68), (-6, 64)]), INK, FINE)
+    t.line(P([(6, 66), (18, 68), (26, 60), (22, 50)]), INK, FINE)
+    t.line(P([(-6, 64), (0, 67), (6, 66)]), _sk(sk, 0.55), 1)
+    t.shadow(P([(-20, 66), (0, 72), (20, 66), (0, 80)]), 110)
     # mouth
     my = 104; lip = st.lips if f else _sk(sk, 0.72)
     if st.monster or mouth == "grin":
@@ -195,32 +228,25 @@ def person(st: Look, pose="idle", eyes="open", mouth="closed", look=(0.0, 0.0), 
         else:
             t.poly(P([(-118, -40), (-126, -120), (-90, -190), (0, -214), (90, -190), (126, -120), (118, -40), (108, -110), (60, -140), (0, -130), (-60, -140), (-108, -110)]), hc, LINE, INK)
     # ---------------- arms / hands by pose
-    def hand(x, y, s=1, size=1.0, curl=0.0):
-        """palm + four fingers + thumb, fingers pointing up (toward the face); s = side (thumb toward the body center)"""
-        r = 30 * size
-        palm = [(x - r, y), (x + r, y), (x + r * 1.05, y + r * 1.5), (x + r * 0.6, y + r * 2.1), (x - r * 0.6, y + r * 2.1), (x - r * 1.05, y + r * 1.5)]
-        for k in range(4):
-            fx = x - r * 0.78 + k * r * 0.52; L = r * (1.25 if k in (1, 2) else 1.05) * (1 - 0.45 * curl)
-            t.line([(fx, y + r * 0.3), (fx + s * 2, y - L)], INK, int(r * 0.5) + 4); t.line([(fx, y + r * 0.3), (fx + s * 2, y - L)], sk, int(r * 0.5))
-        t.poly(palm, sk, FINE, INK)
-        tx0 = x - s * r * 0.95
-        t.line([(tx0, y + r * 1.3), (tx0 - s * r * 0.55, y + r * 0.4), (tx0 - s * r * 0.5, y - r * 0.15)], INK, int(r * 0.55) + 4)
-        t.line([(tx0, y + r * 1.3), (tx0 - s * r * 0.55, y + r * 0.4), (tx0 - s * r * 0.5, y - r * 0.15)], sk, int(r * 0.55))
-        for k in range(3): t.line([(x - r * 0.52 + k * r * 0.52, y + r * 0.3), (x - r * 0.5 + k * r * 0.52, y + r * 0.8)], _sk(sk, 0.7), 1)
+    def hand(x, y, s=1, size=1.0, curl=0.0): _hand(x, y, size * 1.15, 0, -s)
+    if pose not in ("scared",): arm(-1)
+    if pose not in ("phone", "scared", "flash"): arm(1)
     if pose == "phone":
-        t.poly(P([(sw - 10, 300), (sw + 50, 560), (sw - 10, 640), (130, 120), (170, 60), (sw - 30, 250)]), st.top, LINE, INK)
-        hand(X(160), Y(30), -1, 1.0, 0.5)
-        t.poly(P([(112, -40), (146, -48), (150, 30), (118, 40)]), (30, 30, 34), FINE, INK)
+        t.poly(P([(sw - 20, 240), (B["dlt"], 340), (B["dlt"] - 10, 520), (sw - 60, 480), (130, 120), (170, 60), (sw - 30, 230)]), st.top, LINE, INK)
+        hand(X(160), Y(40), -1, 1.0)
+        t.smooth = False; t.poly(P([(112, -40), (146, -48), (150, 30), (118, 40)]), (30, 30, 34), FINE, INK); t.smooth = True
     elif pose == "hand_cheek":
-        t.poly(P([(-sw + 10, 300), (-sw - 40, 600), (-sw + 60, 660), (-110, 200), (-70, 140), (-sw + 40, 260)]), st.top, LINE, INK)
-        hand(X(-86), Y(150), 1, 1.05, 0.2)
+        t.poly(P([(-sw + 20, 240), (-B["dlt"], 340), (-B["dlt"] + 10, 520), (-sw + 60, 480), (-110, 200), (-70, 140), (-sw + 30, 230)]), st.top, LINE, INK)
+        hand(X(-86), Y(150), 1, 1.0)
     elif pose == "scared":
         for s in (-1, 1):
-            t.poly(P([(s * (sw - 10), 300), (s * (sw + 40), 560), (s * (sw - 50), 600), (s * 90, 220), (s * 120, 160), (s * (sw - 30), 250)]), st.top, LINE, INK)
+            t.poly(P([(s * (sw - 20), 240), (s * B["dlt"], 340), (s * (B["dlt"] - 10), 520), (s * (sw - 60), 500), (s * 90, 220), (s * 120, 160), (s * (sw - 30), 230)]), st.top, LINE, INK)
             hand(X(s * 112), Y(190), -s, 1.0)
     elif pose == "flash":
-        t.poly(P([(sw - 10, 300), (sw + 70, 520), (sw + 160, 600), (sw + 140, 660), (sw + 20, 600), (sw - 30, 420)]), st.top, LINE, INK)
-        t.poly(P([(sw + 120, 560), (sw + 260, 520), (sw + 272, 566), (sw + 132, 606)]), (50, 50, 54), FINE, INK)
-        t.ell((X(sw + 250), Y(506), X(sw + 296), Y(580)), (236, 230, 196), FINE, INK)
-        hand(X(sw + 140), Y(590), 1, 1.0)
+        t.poly(P([(sw - 20, 240), (B["dlt"], 340), (B["dlt"] + 70, 520), (B["dlt"] + 160, 600), (B["dlt"] + 140, 650), (B["dlt"] + 20, 590), (sw - 30, 420)]), st.top, LINE, INK)
+        t.smooth = False
+        t.poly(P([(B["dlt"] + 120, 560), (B["dlt"] + 260, 520), (B["dlt"] + 272, 566), (B["dlt"] + 132, 606)]), (50, 50, 54), FINE, INK)
+        t.smooth = True
+        t.ell((X(B["dlt"] + 250), Y(506), X(B["dlt"] + 296), Y(580)), (236, 230, 196), FINE, INK)
+        _hand(X(B["dlt"] + 140), Y(590), 1.0, -80, 1)
     return t.finish()
