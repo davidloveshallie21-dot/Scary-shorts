@@ -25,6 +25,11 @@ Good stories take real work, and keeping them fresh takes even more. Outline fir
 - **Overused so far — avoid for a while**: lone night-shift worker (every story so far), a list of rules / warning card, a phone call that explains the lore, a mimic or copy of the hero, a sealed/forbidden room or machine, "the old guard knew all along". Vary the jobs and situations: not every protagonist is at work at night (students, families, travellers, kids at a sleepover, a new homeowner, a priest, a babysitter, a hiker, a medium, a moving crew...).
 - Shorts (70-90 s) need ONE strong idea and a sharp ending; long videos (15-20 min) need a full arc with acts, a cast of 2-5 distinct characters, and at least one genuine surprise.
 
+## CHANNEL = DREAD ARCHIVE (owner, 2026-12-17)
+- Title cards say `DREAD ARCHIVE  ·  FILE #NNN` (long videos numbered in LONG.md order; Tank Zero = #001, The Empty Chair = #002). End cards say DREAD ARCHIVE plus a one-line question for the comments. Never "Night Shift Tales" again. Branding art: `pipeline/branding/brand.py`.
+- Long videos: 15 min is fine for now; the owner may ask for 20-25 min later.
+- Don't run heavy image jobs while a long render is running (a render died once, likely out of memory).
+
 ## THUMBNAILS & GROWTH (owner analytics review, 2026-12-17) — audience is 25-34, 71% male, 76% US
 - EVERY long video ships with a custom 1280x720 thumbnail (copy `pipeline/long002/thumb.py`): the lead's scared face big on one side, the creature clearly visible (never covered by text), 2-4 heavy words (Anton font) that don't repeat the title. Never reuse the channel banner as a thumbnail.
 - Titles: curiosity over labels ("She Set a Place for Me at a Séance… I Wasn't Invited"), keep "Animated Horror Story" at the end if room.

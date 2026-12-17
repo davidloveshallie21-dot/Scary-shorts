@@ -102,9 +102,16 @@ def build_studio():
             if r.random() < 0.5: c.shape([(x + 8, 680 - hgt + 30 + j * 50), (x + 18, 680 - hgt + 30 + j * 50), (x + 18, 696 - hgt + 30 + j * 50), (x + 8, 696 - hgt + 30 + j * 50)], (240, 200, 120), 0, smooth=False)
     c.stroke([(1950, 170), (1950, 670)], 6, (90, 90, 100))
     # posters
-    for (x, col, t1) in ((180, (170, 40, 40), "DEBUNKED"), (470, (40, 70, 110), "FAKE?")):
-        c.shape([(x, 160), (x + 220, 160), (x + 220, 460), (x, 460)], col, 2.2, smooth=False); _txt(c, (x + 110, 230), t1, 40, (240, 236, 220))
-        c.ell((x + 60, 280, x + 160, 400), (230, 220, 200), 1.6); c.stroke([(x + 80, 340), (x + 140, 340)], 3)
+    # her channel's logo poster (magnifying glass) + a framed 100K-subscriber plaque from better days
+    x = 180
+    c.shape([(x, 160), (x + 220, 160), (x + 220, 460), (x, 460)], (170, 40, 40), 2.2, smooth=False); _txt(c, (x + 110, 226), "DEBUNKED", 31, (240, 236, 220))
+    c.ell((x + 56, 280, x + 146, 370), (230, 220, 200), 2.4); c.ell((x + 72, 296, x + 130, 354), (170, 40, 40), 1.2)
+    c.stroke([(x + 136, 360), (x + 178, 412)], 12, (230, 220, 200), smooth=False)
+    x = 470
+    c.shape([(x, 170), (x + 220, 170), (x + 220, 450), (x, 450)], (70, 50, 36), 2.4, smooth=False)
+    c.shape([(x + 22, 192), (x + 198, 192), (x + 198, 428), (x + 22, 428)], (190, 194, 200), 1.6, smooth=False)
+    c.stroke([(x + 34, 206), (x + 90, 206)], 3, (236, 240, 244), smooth=False)
+    _txt(c, (x + 110, 290), "100K", 52, (60, 62, 70)); _txt(c, (x + 110, 360), "SUBSCRIBERS", 20, (70, 72, 80))
     # shelf with camera gear + books
     c.shape([(820, 380), (1400, 380), (1400, 400), (820, 400)], (110, 84, 60), 2, smooth=False)
     c.shape([(840, 290), (960, 290), (960, 380), (840, 380)], (40, 40, 44), 1.8, smooth=False); c.ell((870, 300, 930, 360), (90, 110, 130), 1.6)   # camera
@@ -402,7 +409,7 @@ def build_flashback():
 
 def title_card(u, title="THE EMPTY CHAIR"):
     im = Image.new("RGB", (K.W, K.H), (8, 6, 10)); d = ImageDraw.Draw(im)
-    d.text((K.W / 2, 330), "DREAD ARCHIVE", font=ImageFont.truetype(K.FONT_B, 40), fill=(200, 30, 30), anchor="mm")
+    d.text((K.W / 2, 330), "DREAD ARCHIVE  ·  FILE #002", font=ImageFont.truetype(K.FONT_B, 40), fill=(200, 30, 30), anchor="mm")
     d.text((K.W / 2, 480), title, font=ImageFont.truetype(FB, 140), fill=(226, 220, 214), anchor="mm")
     d.text((K.W / 2, 640), "an original animated horror story", font=ImageFont.truetype(K.FONT_B, 40), fill=(170, 166, 160), anchor="mm")
     fr = np.array(im); return K.fade(fr, min(1, u / 0.5))
