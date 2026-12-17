@@ -1,0 +1,37 @@
+# Creature + scare-sound library (owner rule: keep making NEW ones, try hard not to reuse)
+The master code lives in `pipeline/shared/` (`entities.py` for creatures, `mix.py` → `SCARES` / `scare_sound()` for scare sounds).
+Every run: (1) read this file, (2) design at least ONE brand-new creature and at least ONE brand-new scare sound for the video,
+(3) add them to `pipeline/shared/entities.py` / `pipeline/shared/mix.py` (and copy into the episode folder), (4) add rows below and update "last used".
+Prefer things never used before; reuse only an entry that hasn't appeared in the last 10 videos, and never the same one twice in a row.
+
+## Creatures
+| name | function | look / how it moves | first used | last used |
+|------|----------|---------------------|------------|-----------|
+| the smiling woman | toonkit `ghost()` | pale woman, black eyes, huge grin (old style) | ep1 | ep4 |
+| the Returner | ep5art | long gray fingers, tall thin dark figure (old style) | ep5 | ep5 |
+| the Tangle | ep6art | mound of lost laundry, porcelain face, grin (old style) | ep6 | ep6 |
+| the Visitor | long1art `visitor_back/face` | gray wet mimic, gills, needle grin, copies its victim | long001 | long001 |
+| the copy of Maya | teaser-seance | gray double with black eyes and grin (teaser only) | teaser | teaser |
+| shadow man | `shadow_man()` + `smoke_edges()` | hatted silhouette of smoke, pinprick eyes | — | — |
+| veiled bride | `veiled_bride(smile)` | lace veil hides the face; a smile shows through | — | — |
+| drowned | `drowned(lift)` + `drips()` | soaked, hair over the face, pond weed, hollow face under | — | — |
+| porcelain | `porcelain(crack)` | doll face that cracks open onto darkness | — | — |
+| horned | `horned(glow)` | goat skull, tattered robe, burning invented sigil | — | — |
+| many eyes | `many_eyes(opened)` | gaunt; eyes open across the skin one after another | — | — |
+
+## Scare sounds
+| name | what it sounds like | first used | last used |
+|------|---------------------|------------|-----------|
+| old sting (`Mix.sting` + `scream_burst`) | dissonant high cluster + noise screech — OVERUSED, retire it | ep1 | teaser |
+| violin_stab | sharp bowed string cluster | — | — |
+| reverse_swell | reversed rush that cuts off on the hit | — | — |
+| sub_drop | deep falling boom | — | — |
+| metal_scrape | resonant scraping metal | — | — |
+| choir | dissonant "ah" choir swell | — | — |
+| static_burst | stuttering digital static | — | — |
+| bell_toll | low inharmonic bell | — | — |
+| breath_rush | whispering inhale rising to the hit | — | — |
+| piano_cluster | slammed low piano chord | — | — |
+| wail | bending ghostly wail | — | — |
+| creak_slam | door creak then slam | — | — |
+| silence_click | everything drops out, one tiny click | — | — |
