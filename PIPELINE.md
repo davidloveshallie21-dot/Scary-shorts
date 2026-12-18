@@ -105,7 +105,8 @@ Log every episode in `EPISODES.md` so stories never repeat.
 - Hide captions on the jump scare and end card (`caption=t < scare_start`).
 
 ## Limits
-- TWO episodes a day (from 2026-12-16): the afternoon run (4:07 PM ET) makes one and auto-uploads it to YouTube (never post before 4:00 PM ET - owner rule); the evening run (7:13 PM ET) makes another, does NOT upload it, and logs it in EPISODES.md as "EVENING - owner posts by hand" (owner posts it to YouTube + TikTok). Each run must avoid the premise, character and scare structure of the run before it.
+- POSTING SCHEDULE (owner, 2026-12-17, replaces the lines below): ONE Short a day at 7:30 PM ET, Saturday-Thursday, auto-uploaded via Windsor.ai (task "daily Short (7:30 PM, Sat-Thu)"). FRIDAYS: no 7:30 Short; instead one Short auto-uploaded at 9:00 PM ET plus the long video, which the owner posts by hand at 9 PM. No daily long video and no second evening Short any more. Every Short also ships a 1080x1920 cover thumbnail (videos/ep<NNN>-<slug>-thumbnail.jpg; example pipeline/ep008/thumb.py).
+- (old) TWO episodes a day (from 2026-12-16): the afternoon run (4:07 PM ET) makes one and auto-uploads it to YouTube (never post before 4:00 PM ET - owner rule); the evening run (7:13 PM ET) makes another, does NOT upload it, and logs it in EPISODES.md as "EVENING - owner posts by hand" (owner posts it to YouTube + TikTok). Each run must avoid the premise, character and scare structure of the run before it.
 - Windsor.ai free plan: **1 YouTube upload per day** (resets midnight Pacific). Upload only one video per run.
 - Videos must be under 100 MB for Windsor.ai.
 
