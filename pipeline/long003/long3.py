@@ -774,7 +774,7 @@ def render(t):
     fr = K.grade(fr, tint=tint)
     if getattr(layer, "fire", False): fr = warm_light(fr, t, 0.6)
     atm = getattr(layer, "atm", None)
-    if atm == "dust": fr = X.dust(fr, t)
+    # (no indoor dust motes: they read as snow falling inside)
     if atm == "snow": fr = snow(fr, t)
     for f in fx: fr = f(fr, t, u)
     fr = X.film(fr); fr = X.moody(fr, dark=0.42); fr = X.bloom(fr)
