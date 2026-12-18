@@ -31,6 +31,7 @@ Good stories take real work, and keeping them fresh takes even more. Outline fir
 - FEET: plan the story with people standing and moving, not only sitting at a table. Every standing, walking, entering, or arriving shot uses `lowbody.full_body` (with walk cycles), so characters have hips, legs and shoes.
 - LIGHT: keep scenes readable on a phone. Spooky, but faces and bodies always clearly visible. No long stretches lit only by a small flashlight circle; add moonlight/lamp fill.
 - QUALITY: `toonkit.encode_par` now uses crf 17 / preset medium / tune animation (about 4-8 Mbps). A 25-35 min video will be over the 400 MB file-send limit: deliver it through the owner's Google Drive connector if it's available; otherwise send the best version that fits under 400 MB and say so.
+- (long003 note) The per-frame film grain makes crf 17 hit the 16 Mbps cap (~3 GB for 25 min), so `encode_par` now uses crf 18 with `-maxrate 8M` (about 1.5 GB for 25 min, still clean). Mixing a 25+ min soundtrack: run `audio` alone (the memory-light mixer is in `mix.py`).
 - Make 2 vertical Shorts from each long video (best hook + a scare, 60-90 s, "full story on the channel" end card) and deliver them with it.
 
 ## CHANNEL = DREAD ARCHIVE (owner, 2026-12-17)

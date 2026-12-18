@@ -226,7 +226,7 @@ def _enc_worker(render, items, workdir):
         tmp, fin = f"{workdir}/tmp_{i}.mp4", os.path.abspath(f"{workdir}/s{i}.mp4")
         if os.path.exists(fin): print("scene", i, "cached", flush=True); continue
         p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-                              "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-maxrate", "10M", "-bufsize", "20M", "-pix_fmt", "yuv420p", "-threads", "1", tmp], stdin=subprocess.PIPE)
+                              "-c:v", "libx264", "-preset", "medium", "-tune", "animation", "-crf", "18", "-maxrate", "8M", "-bufsize", "16M", "-pix_fmt", "yuv420p", "-threads", "1", tmp], stdin=subprocess.PIPE)
         for n in range(round(a * FPS), round(b * FPS)): p.stdin.write(render(n / FPS).tobytes())
         p.stdin.close(); p.wait(); os.replace(tmp, fin); print("scene", i, "done", flush=True)
 
@@ -251,7 +251,7 @@ def encode(render, scenes, workdir, out_mp4, audio_wav):
     for i, (a, b) in enumerate(scenes):
         tmp, fin = f"{workdir}/tmp_{i}.mp4", os.path.abspath(f"{workdir}/s{i}.mp4")
         p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-                              "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-maxrate", "10M", "-bufsize", "20M", "-pix_fmt", "yuv420p", tmp], stdin=subprocess.PIPE)
+                              "-c:v", "libx264", "-preset", "medium", "-tune", "animation", "-crf", "18", "-maxrate", "8M", "-bufsize", "16M", "-pix_fmt", "yuv420p", tmp], stdin=subprocess.PIPE)
         for n in range(round(a * FPS), round(b * FPS)): p.stdin.write(render(n / FPS).tobytes())
         p.stdin.close(); p.wait(); os.replace(tmp, fin); lst.write(f"file '{fin}'\n"); print("scene", i, "done", flush=True)
     lst.close()

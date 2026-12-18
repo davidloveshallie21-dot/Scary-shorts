@@ -214,7 +214,7 @@ def ghost(tilt_hair=0, grin=1.0):
 def end_card(u, lines=("A new story every night.",)):
     im = Image.new("RGB", (W, H), (8, 6, 10)); d = ImageDraw.Draw(im)
     f1 = ImageFont.truetype(FONT_SB, 120); f2 = ImageFont.truetype(FONT_B, 54); f3 = ImageFont.truetype(FONT_B, 50)
-    rows = [("NIGHT SHIFT TALES", f1, 300, (210, 20, 20))] + [(l, f2, 500 + 74 * i, (232, 226, 220)) for i, l in enumerate(lines)]
+    rows = [("DREAD ARCHIVE", f1, 300, (210, 20, 20))] + [(l, f2, 500 + 74 * i, (232, 226, 220)) for i, l in enumerate(lines)]
     for txt, f, y, c in rows:
         w = d.textlength(txt, font=f); d.text(((W - w) / 2, y), txt, font=f, fill=c)
     d.rounded_rectangle((W / 2 - 250, 760, W / 2 + 250, 860), 50, fill=(200, 16, 16)); w = d.textlength("SUBSCRIBE", font=f3); d.text(((W - w) / 2, 783), "SUBSCRIBE", font=f3, fill=(255, 255, 255))
@@ -226,7 +226,7 @@ def _enc_worker(render, items, workdir):
         tmp, fin = f"{workdir}/tmp_{i}.mp4", os.path.abspath(f"{workdir}/s{i}.mp4")
         if os.path.exists(fin): print("scene", i, "cached", flush=True); continue
         p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-                              "-c:v", "libx264", "-preset", "medium", "-tune", "animation", "-crf", "17", "-maxrate", "16M", "-bufsize", "32M", "-pix_fmt", "yuv420p", "-threads", "1", tmp], stdin=subprocess.PIPE)
+                              "-c:v", "libx264", "-preset", "medium", "-tune", "animation", "-crf", "18", "-maxrate", "8M", "-bufsize", "16M", "-pix_fmt", "yuv420p", "-threads", "1", tmp], stdin=subprocess.PIPE)
         for n in range(round(a * FPS), round(b * FPS)): p.stdin.write(render(n / FPS).tobytes())
         p.stdin.close(); p.wait(); os.replace(tmp, fin); print("scene", i, "done", flush=True)
 
@@ -251,7 +251,7 @@ def encode(render, scenes, workdir, out_mp4, audio_wav):
     for i, (a, b) in enumerate(scenes):
         tmp, fin = f"{workdir}/tmp_{i}.mp4", os.path.abspath(f"{workdir}/s{i}.mp4")
         p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-                              "-c:v", "libx264", "-preset", "medium", "-tune", "animation", "-crf", "17", "-maxrate", "16M", "-bufsize", "32M", "-pix_fmt", "yuv420p", tmp], stdin=subprocess.PIPE)
+                              "-c:v", "libx264", "-preset", "medium", "-tune", "animation", "-crf", "18", "-maxrate", "8M", "-bufsize", "16M", "-pix_fmt", "yuv420p", tmp], stdin=subprocess.PIPE)
         for n in range(round(a * FPS), round(b * FPS)): p.stdin.write(render(n / FPS).tobytes())
         p.stdin.close(); p.wait(); os.replace(tmp, fin); lst.write(f"file '{fin}'\n"); print("scene", i, "done", flush=True)
     lst.close()

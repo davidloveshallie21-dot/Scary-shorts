@@ -177,7 +177,7 @@ def lower_body(look, legs, phase, hw):
     return c.done()
 
 
-@functools.lru_cache(maxsize=256)
+@functools.lru_cache(maxsize=40)
 def _upper(look, pose, eyes, mouth, lk, brows):
     return R.person(look, pose, eyes, mouth, lk, brows, True)
 

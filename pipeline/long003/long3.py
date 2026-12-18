@@ -63,16 +63,16 @@ def put_cal(lay, t, x=A.CAL_X, y=A.MANTEL_Y, s=CAL_S, d=None, glow=0.0):
 
 # ---------------------------------------------------------------- sets (built once)
 LIV_N = X.enrich_set(A.build_living(True)); LIV_D = X.enrich_set(A.build_living(False)); LIV_L = X.enrich_set(A.build_living(True, lines=True))
-LIV_DARK = (LIV_N * 0.42).astype(np.uint8)
+LIV_DARK = (LIV_N * 0.56).astype(np.uint8)
 LIV_NEW = X.enrich_set(A.build_living(False, wall=(60, 70, 96), motif=(70, 80, 108), tree_on=True, new_family=True))
 EST = X.enrich_set(A.build_estate()); EXT_N = X.enrich_set(A.build_exterior("night")); EXT_D = X.enrich_set(A.build_exterior("day"))
 EXT_S = X.enrich_set(A.build_exterior("storm")); EXT_M = X.enrich_set(A.build_exterior("morning"))
-HALL = X.enrich_set(A.build_hall()); HALL_I = X.enrich_set(A.build_hall(True)); HALL_DARK = (HALL_I * 0.48).astype(np.uint8)
+HALL = X.enrich_set(A.build_hall()); HALL_I = X.enrich_set(A.build_hall(True)); HALL_DARK = (HALL_I * 0.62).astype(np.uint8)
 UP = X.enrich_set(A.build_upstairs()); UP_S = X.enrich_set(A.build_upstairs(True))
 BATH = X.enrich_set(A.build_bathroom(EXT_N)); KIT = X.enrich_set(A.build_kitchen(True)); KIT_N = X.enrich_set(A.build_kitchen(False))
 FARM = X.enrich_set(A.build_farm_boarded()); THRIFT = X.enrich_set(A.build_thrift()); CALBG = X.enrich_set(A.cal_bg(), 0.2, 0.05)
 COUCH = A.couch_front()
-@functools.lru_cache(maxsize=40)
+@functools.lru_cache(maxsize=10)
 def WVIMG(key): return A.window_view(key)
 
 # ---------------------------------------------------------------- characters
@@ -162,7 +162,7 @@ def static(img, atm="dust"):
     f = lambda t: img.copy(); f.atm = atm; return f
 def bg_close(img=None, dark=False):
     base = img if img is not None else LIV_N
-    if dark: base = (base * 0.45).astype(np.uint8)
+    if dark: base = (base * 0.55).astype(np.uint8)
     b = X.dof(base, 800); f = lambda t: b.copy(); f.atm = "dust"; return f
 def ext(kind="n", chars=()):
     base = {"n": EXT_N, "d": EXT_D, "s": EXT_S, "m": EXT_M}[kind]
@@ -255,10 +255,11 @@ def through_glass(img, chars=()):
 def FL(cx, cy, r=420, amb=0.3):
     def f(fr, t, u):
         x = cx(u, t) if callable(cx) else cx; y = cy(u, t) if callable(cy) else cy
+        a_ = max(amb, 0.55)   # owner: keep faces and bodies readable on a phone (moon/lamp fill)
         h, w = fr.shape[:2]; yy, xx = np.mgrid[0:h // 4, 0:w // 4].astype(np.float32)
         d = np.sqrt(((xx - x / 4) / (r / 4)) ** 2 + ((yy - y / 4) / (r / 4 * 0.8)) ** 2)
         m = cv2.resize(np.clip(1.25 - d, 0, 1) ** 1.5, (w, h))[..., None]
-        return np.clip(fr.astype(np.float32) * (amb + (1 - amb) * m) + m * np.array((40, 36, 24), np.float32), 0, 255).astype(np.uint8)
+        return np.clip(fr.astype(np.float32) * (a_ + (1 - a_) * m) + m * np.array((40, 36, 24), np.float32), 0, 255).astype(np.uint8)
     return f
 def SHK(amp, decay=None):
     def f(fr, t, u):
@@ -508,8 +509,8 @@ couch_scare.atm = None
 S(133, 0, couch_scare, WIDE, (1200, 520, 1900), tint=COLD, fx=[SHK(30, 1.2), FLASH(0.25, 160), CHROMA(12), DARK(lambda u: 1.0 if u < 0.9 else (1 - u) / 0.1)], at=SC_COUCH[0])
 S(134, 0, living("dark", fire=False, couch=[(MARCUS, "wide", (0.6, -0.4), "worried", "scared"), (THEO, "closed", (0, 0), "neutral", "idle"), (ZOE, "wide", (-0.6, -0.4), "worried", "scared")],
        chars_back=[LOD(1560, 1060, 0.5, "smile", ex=0.4, unfold=lambda u: min(1, u * 4))]), (1700, 600, 1500), (1650, 560, 1300), tint=COLD, fx=[SHK(4), FL(1560, 560, 600, 0.5)])
-S(135, 0, static((LIV_N * 0.36).astype(np.uint8), None), (1200, 500, 1100), (1200, 520, 850), [LOD(1200, 520 + 1630 * 1.6, 1.6, "smile", ex=0.0)], COLD, [SHK(2)])
-S(136, 0, static((LIV_N * 0.36).astype(np.uint8), None), (1200, 520, 900), (1200, 520, 800), [LOD(1200, 520 + 1630 * 1.6, 1.6, "smile", ex=lambda u: lerp(0, 1.0, ease(u)), ey=lambda u: 0.6 * ease(u))], COLD)
+S(135, 0, static((LIV_N * 0.46).astype(np.uint8), None), (1200, 500, 1100), (1200, 520, 850), [LOD(1200, 520 + 1630 * 1.6, 1.6, "smile", ex=0.0)], COLD, [SHK(2)])
+S(136, 0, static((LIV_N * 0.46).astype(np.uint8), None), (1200, 520, 900), (1200, 520, 800), [LOD(1200, 520 + 1630 * 1.6, 1.6, "smile", ex=lambda u: lerp(0, 1.0, ease(u)), ey=lambda u: 0.6 * ease(u))], COLD)
 S(136, 0.6, living("dark", fire=False, couch=COUCH3S), (2010, 640, 700), (2010, 640, 600), tint=COLD)
 S(137, 0, living("n", fire=False, couch=[(MARCUS, "wide", (0.6, 0), "angry", "scared"), (THEO, "wide", (0, 0), "worried", "scared"), (ZOE, "wide", (-0.6, 0), "worried", "scared")]), (1950, 640, 1300), (2000, 640, 1100), tint=WARM, fx=[SHK(10, 0.5), FLASH(0.7, 120)])
 def pillow_pin(lay, t, u): return PIN(2010, 880)(lay, t, u)
@@ -635,21 +636,21 @@ def fire_emerge(t):
 fire_emerge.atm = None
 S(208, 0, fire_emerge, (1000, 700, 1500), (1000, 400, 1100), tint=COLD, fx=[SHK(18, 1.0), FLASH(0.3, 140), CHROMA(8)], at=SC_FIRE[0])
 S(209, 0, living("dark", fire=False, chars_back=[LOD(1000, 1040, 0.52, "smile")]), WIDE, (1000, 520, 1800), [T_LIV(600, "wide", (0.6, -0.6), "worried", "scared"), M_LIV(1500, "wide", (-0.6, -0.6), "worried", "scared")], COLD, [FL(700, 500, 500, 0.25), SHK(3)])
-S(210, 0, static((LIV_N * 0.36).astype(np.uint8), None), (1200, 900, 1400), (1200, 500, 1300), [LOD(1200, 2600, 1.3, "smile", arms="reach")], COLD, [FL(1200, 700, 700, 0.3)])
-S(211, 0, static((LIV_N * 0.36).astype(np.uint8), None), (1200, 560, 1000), (1200, 520, 700), [LOD(1200, 520 + 1630 * 1.4, 1.4, "smile")], COLD, [FL(1200, 520, 500, 0.3)])
-S(212, 0, static((LIV_N * 0.36).astype(np.uint8), None), (1200, 520, 700), (1200, 520, 600), [LOD(1200, 520 + 1630 * 1.4, 1.4, "faces")], COLD, [FL(1200, 520, 500, 0.35), SHK(1.5)])
+S(210, 0, static((LIV_N * 0.46).astype(np.uint8), None), (1200, 900, 1400), (1200, 500, 1300), [LOD(1200, 2600, 1.3, "smile", arms="reach")], COLD, [FL(1200, 700, 700, 0.3)])
+S(211, 0, static((LIV_N * 0.46).astype(np.uint8), None), (1200, 560, 1000), (1200, 520, 700), [LOD(1200, 520 + 1630 * 1.4, 1.4, "smile")], COLD, [FL(1200, 520, 500, 0.3)])
+S(212, 0, static((LIV_N * 0.46).astype(np.uint8), None), (1200, 520, 700), (1200, 520, 600), [LOD(1200, 520 + 1630 * 1.4, 1.4, "faces")], COLD, [FL(1200, 520, 500, 0.35), SHK(1.5)])
 S(213, 0, bg_close(LIV_N, True), CLOSE, (1200, 620, 950), CU(MARCUS, "wide", "open", (0.6, -0.3), "angry"), COLD, [FL(1200, 500, 700, 0.35)])
 S(214, 0, living("dark", fire=False), (1000, 640, 1200), (1000, 580, 1000), [F_(ZOE, 1120, 1085, 0.28, "wide", "closed", (-0.8, -0.5), "worried", pose="flash")], COLD, [FL(1000, 500, 500, 0.3)])
 S(214, 0.5, wv("room_locked"), WIDE, (1200, 640, 1700), tint=COLD)
 S(215, 0, living("dark", fire=False, chars_back=[LOD(1500, 1060, 0.52, "smile", ex=-0.6, arms="down")]), (1250, 560, 1500), (1250, 540, 1300), [F_(ZOE, 1120, 1085, 0.28, "wide", "gasp", (0.8, -0.5), "worried", pose="flash")], COLD, [FL(1300, 500, 600, 0.3)])
-S(216, 0, static((LIV_N * 0.36).astype(np.uint8), None), (1200, 520, 900), (1200, 520, 800), [LOD(1200, 520 + 1630 * 1.4, 1.4, "smile", ex=lambda u: lerp(0, -1, ease(u)))], COLD, [FL(1200, 520, 500, 0.35)])
+S(216, 0, static((LIV_N * 0.46).astype(np.uint8), None), (1200, 520, 900), (1200, 520, 800), [LOD(1200, 520 + 1630 * 1.4, 1.4, "smile", ex=lambda u: lerp(0, -1, ease(u)))], COLD, [FL(1200, 520, 500, 0.35)])
 S(216, 0.5, living("dark", fire=False, chars_back=[LOD(1560, 1060, 0.52, "smile", ex=-1, arms="reach")]), (1300, 560, 1500), (1300, 560, 1300), [F_(ZOE, 1120, 1085, 0.28, "wide", "gasp", (0.8, -0.5), "worried", pose="flash")], COLD, [FL(1300, 500, 600, 0.3)])
 S(217, 0, living("dark", fire=False, chars_back=[LOD(1600, 1060, 0.52, "smile", ex=-1, arms="reach")]), (1300, 600, 1600), (1300, 580, 1400), [F_(ZOE, 1000, 1085, 0.28, "wide", "closed", (0.8, -0.5), "worried", pose="flash"), F_(MARCUS, mv(1050, 1300), 1090, 0.31, "wide", "closed", (0.8, -0.5), "angry", walk=WALK(1.2, 0.6))], COLD, [FL(1300, 500, 650, 0.3)])
 S(218, 0, bg_close(LIV_N, True), CLOSE, (1200, 620, 950), CU(MARCUS, "open", "closed", (0.4, -0.6), "angry"), COLD, [FL(1200, 500, 700, 0.35)])
 S(218, 0.55, bg_close(LIV_N, True), (1200, 640, 950), (1200, 620, 800), CU(MARCUS, "open", "closed", (0.4, -0.6), "worried"), COLD, [FL(1200, 500, 700, 0.35)])
-S(219, 0, static((LIV_N * 0.36).astype(np.uint8), None), (1200, 600, 1300), (1200, 560, 1100), [LOD(1200, 2600, 1.3, "smile", ex=0.3, turn=lambda u: 0.35 * math.sin(u * math.pi))], COLD, [FL(1200, 520, 500, 0.35)])
+S(219, 0, static((LIV_N * 0.46).astype(np.uint8), None), (1200, 600, 1300), (1200, 560, 1100), [LOD(1200, 2600, 1.3, "smile", ex=0.3, turn=lambda u: 0.35 * math.sin(u * math.pi))], COLD, [FL(1200, 520, 500, 0.35)])
 def fold_around(t):
-    u = min(1, max(0, (t - L(220)) / (E(221) - L(220)))); lay = (LIV_N * 0.36).astype(np.uint8)
+    u = min(1, max(0, (t - L(220)) / (E(221) - L(220)))); lay = (LIV_N * 0.46).astype(np.uint8)
     k = 1 - 0.9 * ease(u)
     person(lay, MARCUS, 1200, 640, 0.9 * (0.4 + 0.6 * k), t, "wide", "gasp", (0, -0.3), "worried", "scared")
     for j in range(int(2 + u * 10)):   # layers of black card wrapping around him

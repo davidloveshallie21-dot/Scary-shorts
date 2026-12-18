@@ -52,7 +52,7 @@ class RT(Toon):
 
 def _sk(c, k): return shade(c, k)
 
-@functools.lru_cache(maxsize=160)
+@functools.lru_cache(maxsize=48)
 def person(st: Look, pose="idle", eyes="open", mouth="closed", look=(0.0, 0.0), brows="neutral", full=False):
     """pose: idle | phone | hand_cheek | scared | flash ; eyes: open | wide | half | closed | down ;
     mouth: closed | open | talk | gasp | smile | grim ; brows: neutral | worried | angry | raised"""

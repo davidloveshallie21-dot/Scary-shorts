@@ -65,7 +65,7 @@ def _paddle(c, wrist, ang, k=1.0, curl=0.0):
         _limb(c, b0, b1, 16 * k, (40, 38, 42)); _limb(c, b1, b2, 14 * k, (40, 38, 42)); _pin(c, *b1, r=5 * k)
     _pin(c, *P(0, 8), r=9 * k)
 
-@functools.lru_cache(maxsize=60)
+@functools.lru_cache(maxsize=14)
 def lodger(face="smile", ex=0.0, ey=0.0, arms="down", tilt=0, curl=0.0):
     """1000 x 2000 sprite, head center (500, 330), feet at y 1960.
     face: smile | grin (mouth wider, teeth) | faces (cracked: older painted faces show through) | wide (eyes huge)
@@ -570,7 +570,7 @@ def winter_house(opened, paintings, glowing=False, scale=1.0, shut24=False, all_
     """opened: set of window numbers open; paintings: dict i -> painting key"""
     return _winter_house(tuple(sorted(opened)), tuple(sorted(paintings.items())), glowing, shut24)
 
-@functools.lru_cache(maxsize=24)
+@functools.lru_cache(maxsize=8)
 def _winter_house(opened, paintings, glowing, shut24):
     rgb, m = winter_house_base(); rgb = rgb.copy(); m = m.copy(); P = dict(paintings)
     for i in range(1, 25):
