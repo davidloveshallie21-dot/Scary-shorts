@@ -342,3 +342,44 @@ def _write_light(self, vo_path, out):
             i1 = min(N, i0 + 2_000_000); fr = np.empty((i1 - i0, 2), np.int16)
             fr[:, 0] = (self.L[i0:i1] / m * 32767).astype(np.int16); fr[:, 1] = (self.R[i0:i1] / m * 32767).astype(np.int16); w.writeframes(fr.tobytes())
 Mix.wind = _wind_seg; Mix.whisper_tex = _whisper_seg; Mix.drone = _drone_chunked; Mix.write = _write_light
+
+# ---- added for ep008 (Don't Knock Them Down: the Cairn Keeper)
+def _scare_v6(kind, rng=None):
+    r = rng or np.random.default_rng(61)
+    def bp(x, lo, hi): return sosfilt(butter(2, [lo, hi], "bandpass", fs=SR, output="sos"), x)
+    def lp(x, f): return sosfilt(butter(2, f, "lowpass", fs=SR, output="sos"), x)
+    def clack(n, f0, dec):
+        k = np.arange(n) / SR
+        return (np.sin(2 * np.pi * f0 * k) + 0.6 * np.sin(2 * np.pi * f0 * 2.37 * k) + 0.4 * np.sin(2 * np.pi * f0 * 3.9 * k)) * np.exp(-k * dec) + bp(r.normal(0, 1, n), 1500, 7000) * np.exp(-k * dec * 1.6) * 0.8
+    if kind == "stone_stack":   # click . click . CLACK of flat stones set on each other, then a deep grinding settle and a low thud
+        n, k = _seg(2.0); x = np.zeros(n)
+        for s, f0, g in ((0.0, 1900, 0.6), (0.16, 1700, 0.7), (0.30, 900, 1.3)):
+            i = int(s * SR); m = int(0.25 * SR); x[i:i + m] += clack(m, f0, 40) * g
+        grind = lp(r.normal(0, 1, n), 400) * (1 + 0.8 * np.sign(np.sin(2 * np.pi * 23 * k))) * np.exp(-np.abs(k - 0.7) * 3) * (k > 0.3) * 1.6
+        thud = np.sin(2 * np.pi * (52 - 18 * k) * k) * np.exp(-np.maximum(0, k - 0.32) * 4) * (k > 0.32) * 1.4
+        return x + grind + thud
+    if kind == "stone_click":   # one small flat stone set down on another
+        n, k = _seg(0.3); return clack(n, r.uniform(1500, 2100), 55) * 0.8
+    if kind == "rock_tumble":   # a kicked cairn: a dozen stones clattering down and rolling
+        n, k = _seg(1.6); x = np.zeros(n)
+        for j in range(16):
+            s = r.uniform(0, 0.9) ** 1.6; i = int(s * SR); m = int(0.2 * SR); x[i:i + m] += clack(m, r.uniform(500, 1800), r.uniform(30, 60)) * r.uniform(0.3, 0.9) * (1 - s * 0.6)
+        return x + lp(r.normal(0, 1, n), 700) * np.exp(-k * 2.5) * 0.5
+    if kind == "stone_grind":   # stone forming under skin: slow crunching grind with a low moan
+        n, k = _seg(3.6)
+        crunch = bp(r.normal(0, 1, n), 300, 2500) * (r.random(n) > 0.985) * 3 + lp(r.normal(0, 1, n), 250) * (0.5 + 0.5 * np.sin(2 * np.pi * 3 * k)) * 0.8
+        return (crunch + 0.25 * np.sin(2 * np.pi * (70 - 8 * k) * k)) * np.minimum(1, k) * np.minimum(1, (k[-1] - k) * 2)
+    return None
+_old_scare_sound_v5 = scare_sound
+def scare_sound(kind, rng=None):
+    v = _scare_v6(kind, rng)
+    return v if v is not None else _old_scare_sound_v5(kind, rng)
+SCARES = SCARES + ("stone_stack", "stone_click", "rock_tumble", "stone_grind")
+def _gravel_steps(self, a, b, step=0.48, g=0.3):
+    """boots on a gravel trail: short crunchy bursts"""
+    s = a
+    while s < b:
+        n = int(0.16 * SR); k = np.arange(n) / SR
+        x = self.bp(self.noise(n), 800, 5000) * (self.rng.random(n) > 0.6) * np.exp(-k * 18) + self.lp(self.noise(n), 300) * np.exp(-k * 30) * 0.6
+        self.hit(s, x.astype(np.float32), g * self.rng.uniform(0.7, 1.0), self.rng.uniform(-0.2, 0.2)); s += step * self.rng.uniform(0.92, 1.08)
+Mix.gravel_steps = _gravel_steps

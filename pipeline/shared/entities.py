@@ -370,3 +370,138 @@ def lodger_unfold(spr, u):
         out_m[y1 - hh:y1] = np.maximum(out_m[y1 - hh:y1], cv2.resize(m[y0:y1], (w, hh)))
     return out_r, out_m
 
+
+
+# ================================================================ ep008: THE CAIRN KEEPER (new creature: a giant walking stack of trail stones)
+SLATES = [(96, 104, 112), (120, 124, 122), (84, 90, 98), (132, 128, 118), (106, 100, 96), (74, 80, 88)]
+MOSS, LICHEN, RIVER = (84, 112, 64), (196, 184, 120), (222, 216, 202)
+def flat_stone(c, cx, cy, w, h, col, rng, moss=0.3, lw=2.2):
+    """one flat trail stone (irregular lumpy ellipse) with a top highlight, chips, moss and lichen"""
+    n = 12; pts = []
+    for k in range(n):
+        a = 2 * _m.pi * k / n; j = rng.uniform(0.86, 1.08)
+        pts.append((cx + w / 2 * _m.cos(a) * j, cy + h / 2 * _m.sin(a) * j * (0.85 if _m.sin(a) < 0 else 1.0)))
+    c.shape(pts, col, lw)
+    c.shape([(cx - w * 0.36, cy - h * 0.18), (cx, cy - h * 0.36), (cx + w * 0.34, cy - h * 0.2), (cx + w * 0.1, cy - h * 0.1), (cx - w * 0.2, cy - h * 0.08)], sh(col, 1.18), 0)
+    c.stroke([(cx - w * 0.44, cy + h * 0.12), (cx - w * 0.1, cy + h * 0.3), (cx + w * 0.4, cy + h * 0.16)], 1.0, sh(col, 0.7))
+    if rng.random() < moss:
+        mx = cx + rng.uniform(-0.3, 0.3) * w
+        c.shape([(mx - w * 0.16, cy - h * 0.3), (mx + w * 0.14, cy - h * 0.34), (mx + w * 0.18, cy - h * 0.12), (mx - w * 0.12, cy - h * 0.1)], MOSS, 0)
+    for _ in range(int(rng.integers(0, 4))):
+        lx, ly = cx + rng.uniform(-0.38, 0.38) * w, cy + rng.uniform(-0.2, 0.25) * h
+        c.ell((lx - 4, ly - 3, lx + 4, ly + 3), LICHEN, 0)
+
+def _pale_head(c, cx, cy, rw, rh, crack, rng):
+    """round pale river stone with a hairline crack that opens into a jagged smile (crack 0..1)"""
+    c.ell((cx - rw, cy - rh, cx + rw, cy + rh), RIVER, 2.6)
+    c.shape([(cx - rw * 0.7, cy - rh * 0.55), (cx - rw * 0.1, cy - rh * 0.86), (cx + rw * 0.5, cy - rh * 0.6), (cx, cy - rh * 0.5)], (238, 234, 224), 0)
+    c.shape([(cx - rw * 0.9, cy + rh * 0.2), (cx - rw * 0.6, cy + rh * 0.8), (cx + rw * 0.6, cy + rh * 0.82), (cx + rw * 0.95, cy + rh * 0.18), (cx + rw * 0.4, cy + rh * 0.6), (cx - rw * 0.4, cy + rh * 0.6)], (192, 186, 172), 0)
+    for _ in range(14):
+        x, y = cx + rng.uniform(-0.7, 0.7) * rw, cy + rng.uniform(-0.7, 0.7) * rh; c.ell((x - 2, y - 2, x + 2, y + 2), (170, 164, 150), 0)
+    # the crack: a zigzag across the lower half curving up at both ends like a smile
+    xs = np.linspace(-0.82, 0.82, 15)
+    top = [(cx + x * rw, cy + rh * (0.28 - 0.32 * x * x) + (8 if i % 2 else -8) * (0.4 + crack)) for i, x in enumerate(xs)]
+    if crack < 0.08:
+        c.stroke(top, 2.0, (40, 36, 34), smooth=False)
+    else:
+        bot = [(x, y + crack * rh * 0.42 * (1 - abs(xs[i]) ** 2) + (6 if i % 2 == 0 else -4)) for i, (x, y) in enumerate(top)]
+        c.shape(top + bot[::-1], (10, 8, 10), 2.2, smooth=False)
+        for i in range(1, 14, 2):   # tiny pebble teeth along the top edge
+            x, y = top[i]; tw = rw * 0.05; c.shape([(x - tw, y - 2), (x + tw, y - 2), (x, y + crack * rh * 0.14)], (210, 204, 188), 1.2, smooth=False)
+    # two drilled hollows for eyes; a pale pinprick deep inside once the smile is open
+    for sd in (-1, 1):
+        ex, ey = cx + sd * rw * 0.38, cy - rh * 0.12
+        c.ell((ex - rw * 0.12, ey - rh * 0.09, ex + rw * 0.12, ey + rh * 0.09), (24, 22, 24), 2.0)
+        c.ell((ex - rw * 0.12, ey - rh * 0.09, ex + rw * 0.12, ey - rh * 0.02), (60, 56, 54), 0)
+        if crack > 0.4: c.ell((ex - 4, ey - 3, ex + 4, ey + 5), (236, 232, 214), 0)
+    # hairline fractures branching from the smile
+    for sd in (-1, 1):
+        x0, y0 = top[0 if sd < 0 else -1]
+        c.stroke([(x0, y0), (x0 + sd * rw * 0.1, y0 - rh * 0.2), (x0 + sd * rw * 0.06, y0 - rh * 0.42)], 1.2, (90, 84, 78), smooth=False)
+
+@_ft.lru_cache(maxsize=40)
+def cairn_keeper(crack=0.0, frame=0, arms="down"):
+    """the Cairn Keeper: a very tall figure built like a trail cairn. Two legs of stacked flat slate, a torso of wide slabs,
+    arms that are long chains of pebbles ending in three splinter-stone fingers, a round pale river-stone head with a crack
+    that opens into a smile. Things lost hikers carried are wedged between its stones (a faded cap, a glove, a carabiner).
+    1000 x 2200 sprite, feet at y 2160, head centre about (500, 640). frame jitters the stones (it is always re-settling).
+    arms: down | reach"""
+    c = Canvas(1000, 2200); r = np.random.default_rng(11); j = np.random.default_rng(100 + frame)
+    J = lambda: j.uniform(-3, 3)
+    # legs: two stacks
+    for lx in (400, 600):
+        y = 2130
+        for k in range(9):
+            w = 150 - k * 3 + r.uniform(-18, 18); h = 52 + r.uniform(-8, 10)
+            flat_stone(c, lx + r.uniform(-10, 10) + J(), y + J(), w, h, SLATES[int(r.integers(0, 6))], r); y -= h * 0.8
+    # pelvis + torso slabs (widening to the shoulders)
+    y = 1745
+    for k in range(9):
+        w = 300 + k * 22 + r.uniform(-20, 20); h = 70 + r.uniform(-8, 12)
+        flat_stone(c, 500 + r.uniform(-12, 12) + J(), y + J(), w, h, SLATES[int(r.integers(0, 6))], r, 0.45); y -= h * 0.78
+    shoulder_y = y + 30
+    flat_stone(c, 500, shoulder_y, 560, 74, (90, 94, 100), r, 0.6)
+    # wedged belongings: a faded blue cap, a yellow work glove hanging out, a carabiner on a red strap
+    D = 300
+    c.shape([(380, 1060 + D), (470, 1046 + D), (480, 1090 + D), (372, 1098 + D)], (90, 120, 150), 1.8); c.shape([(470, 1080 + D), (520, 1086 + D), (476, 1100 + D)], (70, 100, 130), 1.4)
+    c.shape([(600, 1250 + D), (640, 1240 + D), (650, 1330 + D), (632, 1380 + D), (612, 1360 + D), (596, 1300 + D)], (206, 170, 70), 1.6)
+    for f in range(3): c.stroke([(612 + f * 12, 1340 + D), (608 + f * 14, 1385 + D)], 1.0, (150, 120, 40))
+    c.stroke([(560, 1150 + D), (566, 1240 + D)], 6, (170, 40, 40)); c.ell((548, 1236 + D, 584, 1290 + D), None, 4, (180, 180, 186))
+    # neck pebbles + head
+    for k, (w, h) in enumerate(((120, 40), (90, 36))):
+        flat_stone(c, 500 + J(), shoulder_y - 40 - k * 32, w, h, SLATES[k + 2], r, 0)
+    hy = shoulder_y - 230
+    _pale_head(c, 500 + J() * 0.5, hy, 150, 165, crack, np.random.default_rng(5))
+    # arms: chains of pebbles hanging far too low, three long splinter fingers
+    for sd in (-1, 1):
+        x0, y0 = 500 + sd * 270, shoulder_y + 10
+        if arms == "reach": pts = [(x0 + sd * (30 + 20 * k - 0.6 * k * k), y0 + k * 30 - 0.5 * k * k) for k in range(12)]
+        else: pts = [(x0 + sd * (14 * k - 0.8 * k * k), y0 + k * 58) for k in range(13)]
+        for k, (x, y) in enumerate(pts):
+            s = 66 - k * 2.0; flat_stone(c, x + J(), y + J(), s * 1.25, s * 0.85, SLATES[(k + (sd > 0)) % 6], r, 0.2, 1.8)
+        hx, hy2 = pts[-1]
+        for f in (-1, 0, 1):
+            ang = _m.radians(90 + f * 16 - (sd * 55 if arms == "reach" else 0)); L = 150 + (f == 0) * 40
+            tip = (hx + L * _m.cos(ang) * (1 if arms != "reach" else 1), hy2 + L * _m.sin(ang))
+            c.shape([(hx + f * 14 - 9, hy2 + 10), (hx + f * 14 + 9, hy2 + 10), tip], (110, 112, 116), 1.8, smooth=False)
+    return c.done()
+
+@_ft.lru_cache(maxsize=80)
+def trail_cairn(n=6, seed=0, face=0.0, items=(), names=False):
+    """an ordinary-looking trail cairn of n flat stones (700 x 2000 sprite, base at y 1960). face>0 = the top stone is a round
+    pale river stone with the crack-smile (face = crack amount, 0.01 = hairline). items: 'cap', 'glove', 'carabiner', 'red'
+    (a strip of red jacket under the top stone). names: invented names scratched into the bottom stones."""
+    c = Canvas(700, 2000); r = np.random.default_rng(seed); y = 1930; tops = []
+    for k in range(n):
+        w = max(70, 300 - k * (200 / max(n, 4)) + r.uniform(-30, 30)); h = 70 + r.uniform(-12, 16)
+        x = 350 + r.uniform(-14, 14); flat_stone(c, x, y, w, h, SLATES[int(r.integers(0, 6))], r, 0.35); tops.append((x, y, w, h)); y -= h * 0.8
+    if face > 0:
+        rw = 78; _pale_head(c, 350, y - 60, rw, rw * 1.05, face if face > 0.02 else 0.0, np.random.default_rng(seed + 3)); y -= 140
+    else:
+        flat_stone(c, 350, y + 6, 80, 40, SLATES[2], r, 0); y -= 30
+    mid = tops[len(tops) // 2]
+    if "cap" in items:
+        x, yy = mid[0] - mid[2] * 0.3, mid[1] - mid[3] * 0.4
+        c.shape([(x - 60, yy + 10), (x - 40, yy - 40), (x + 30, yy - 46), (x + 50, yy + 4)], (96, 126, 150), 1.8); c.shape([(x + 30, yy - 6), (x + 110, yy + 6), (x + 50, yy + 16)], (80, 108, 132), 1.6)
+        c.ell((x - 8, yy - 50, x + 4, yy - 40), (80, 108, 132), 1.0)
+    if "glove" in items and len(tops) > 1:
+        x, yy = tops[1][0] + tops[1][2] * 0.32, tops[1][1]
+        c.shape([(x - 30, yy - 10), (x + 30, yy - 16), (x + 40, yy + 70), (x + 26, yy + 120), (x - 24, yy + 116), (x - 34, yy + 60)], (206, 170, 70), 1.8)
+        for f in range(3): c.stroke([(x - 14 + f * 16, yy + 90), (x - 16 + f * 18, yy + 120)], 1.0, (150, 120, 40))
+        c.stroke([(x - 30, yy + 20), (x + 34, yy + 16)], 1.2, (150, 120, 40))
+    if "carabiner" in items and len(tops) > 2:
+        x, yy = tops[2][0] - tops[2][2] * 0.4, tops[2][1]
+        c.stroke([(x, yy - 20), (x - 6, yy + 70)], 8, (60, 90, 70)); c.ell((x - 34, yy + 60, x + 22, yy + 140), None, 6, (188, 190, 196))
+        c.stroke([(x - 2, yy + 64), (x + 18, yy + 100)], 3, (120, 122, 128))
+    if "red" in items:
+        x, yy = 350, tops[-1][1]
+        c.shape([(x - 20, yy - 30), (x + 60, yy - 26), (x + 90, yy + 90), (x + 70, yy + 150), (x + 40, yy + 60), (x - 10, yy + 10)], (176, 44, 40), 1.8)
+        c.stroke([(x + 20, yy - 20), (x + 56, yy + 100)], 1.0, (120, 30, 28))
+    rgb, m = c.done()
+    if names:
+        from PIL import Image, ImageDraw, ImageFont
+        im = Image.fromarray(rgb); d = ImageDraw.Draw(im); f = ImageFont.truetype("/usr/share/fonts/truetype/google-fonts/ofl/comicrelief/ComicRelief-Bold.ttf", 34)
+        for (x, yy, w, h), nm in zip(tops[:3], names if isinstance(names, tuple) else ("DANA", "LUIS", "M. OKAFOR")):
+            d.text((x + 1, yy + 3), nm, font=f, fill=(150, 150, 146), anchor="mm"); d.text((x, yy + 1), nm, font=f, fill=(34, 32, 34), anchor="mm")
+        rgb = np.array(im)
+    return rgb, m
