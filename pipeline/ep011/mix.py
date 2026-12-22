@@ -435,3 +435,81 @@ def _cello(self, a, b, freqs, g=0.2, swell=1.5):
     e = np.minimum(1, t / swell) * np.minimum(1, (t[-1] - t) / swell) * (0.85 + 0.15 * np.sin(2 * np.pi * 0.23 * t))
     x = (x * e * g / len(freqs)).astype(np.float32); self.L[i0:i1] += x * 0.95; self.R[i0:i1] += x * 1.05
 Mix.cello = _cello
+
+# ---- added for ep011 (Floor Four and a Half: the Attendant)
+def _scare_v8(kind, rng=None):
+    r = rng or np.random.default_rng(111)
+    def bp(x, lo, hi): return sosfilt(butter(2, [lo, hi], "bandpass", fs=SR, output="sos"), x)
+    def lp(x, f): return sosfilt(butter(2, f, "lowpass", fs=SR, output="sos"), x)
+    if kind == "cable_groan":   # elevator cables straining under the car: a deep bending metal moan with stick-slip creaks
+        n, k = _seg(3.8); env = np.minimum(1, k / 0.9) * np.minimum(1, (k[-1] - k) / 1.2)
+        bend = 1 + 0.06 * np.sin(np.pi * k / k[-1]) - 0.03 * (k / k[-1])
+        x = np.zeros(n)
+        for f, g in ((52, 1.0), (79.3, 0.6), (131.7, 0.45), (203.1, 0.3), (311.0, 0.18)):
+            ph = 2 * np.pi * np.cumsum(f * bend * (1 + 0.004 * np.sin(2 * np.pi * r.uniform(0.3, 0.8) * k))) / SR
+            x += g * np.sin(ph)
+        slip = 0.65 + 0.35 * np.clip(np.sin(2 * np.pi * 5.7 * k + 2 * np.sin(2 * np.pi * 0.9 * k)), 0, 1) ** 3   # stick-slip judder
+        strain = bp(r.normal(0, 1, n), 600, 1400) * 0.25 + bp(r.normal(0, 1, n), 1800, 2600) * 0.08                  # metal singing under load
+        return np.tanh(1.3 * (x * slip + strain * slip)) * env
+    if kind == "chime_wrong":   # the arrival chime: first note right, the second a quarter-tone flat, far too late and sagging
+        n, k = _seg(4.2); x = np.zeros(n)
+        def bell(f, t0, sag=0.0, g=1.0):
+            i = int(t0 * SR); kk = k[: n - i]; ff = f * (1 - sag * np.minimum(1, kk / 2.5))
+            y = sum(a * np.sin(2 * np.pi * np.cumsum(ff * p) / SR) * np.exp(-kk * d) for p, a, d in ((1, 1, 1.6), (2.76, 0.35, 3.4), (5.4, 0.15, 6.0), (0.5, 0.2, 1.0)))
+            x[i:] += g * y * np.minimum(1, kk / 0.004)
+        bell(659.3, 0.0); bell(523.3 * 2 ** (-0.5 / 12), 1.35, sag=0.035, g=0.9)
+        return x * 0.6
+    if kind == "doors_slam_echo":   # heavy steel elevator doors slamming shut, then a long cavernous echo down the shaft
+        n, k = _seg(5.5)
+        hit = r.normal(0, 1, n) * np.exp(-k * 40) * 1.4
+        thump = np.sin(2 * np.pi * (42 + 40 * np.exp(-k * 12)) * k) * np.exp(-k * 3.5) * 1.6
+        clang = sum(a * np.sin(2 * np.pi * f * k + r.uniform(0, 6)) * np.exp(-k * d) for f, a, d in ((182, 0.6, 3.0), (411, 0.45, 4.0), (733, 0.3, 5.5), (1187, 0.2, 7.0), (1730, 0.1, 9.0)))
+        dry = bp(hit, 200, 6000) + thump + clang
+        ir_n = int(3.6 * SR); kk = np.arange(ir_n) / SR
+        ir = lp(r.normal(0, 1, ir_n), 1800) * np.exp(-kk * 1.5); ir[0] = 0
+        for d_, g_ in ((0.33, 0.5), (0.78, 0.32), (1.36, 0.2), (2.1, 0.12)):   # discrete slaps off the shaft walls
+            ir[int(d_ * SR)] += g_ * 60
+        wet = oaconvolve(dry, ir)[:n]; wet = wet / (np.abs(wet).max() + 1e-9) * 0.7
+        return dry / (np.abs(dry).max() + 1e-9) + wet
+    return None
+_old_scare_sound_v7 = scare_sound
+def scare_sound(kind, rng=None):
+    v = _scare_v8(kind, rng)
+    return v if v is not None else _old_scare_sound_v7(kind, rng)
+SCARES = SCARES + ("cable_groan", "chime_wrong", "doors_slam_echo")
+
+def _lounge(self, a, b, g=0.2, warp0=0.0, warp1=0.0, seed=1):
+    """(ep011) slow elevator-lounge jazz from a small car speaker: Rhodes-style comping (Dbmaj7 Bbm7 Ebm7 Ab7), brushed swish,
+    plucked upright bass. warp 0..1 (interpolated a->b) detunes every note, adds tape wow, sags the pitch and slows the tempo."""
+    r = np.random.default_rng(seed); i0, i1 = max(0, int(a * SR)), min(self.N, int(b * SR)); n = i1 - i0; out = np.zeros(n)
+    CH = [(277.2, 349.2, 415.3, 523.3), (233.1, 277.2, 349.2, 415.3), (311.1, 370.0, 466.2, 554.4), (207.7, 261.6, 311.1, 370.0)]
+    BASS = [(69.3, 87.3, 103.8, 87.3), (58.3, 69.3, 87.3, 98.0), (77.8, 92.5, 116.5, 92.5), (51.9, 65.4, 77.8, 92.5)]
+    def note(t0, f, dur, kind, gain, w):
+        j = int((t0 - a) * SR)
+        if j >= n: return
+        m = min(int(dur * SR), n - j); kk = np.arange(m) / SR
+        tt = t0 + kk
+        wow = 1 + w * (0.012 * np.sin(2 * np.pi * 0.55 * tt) + 0.006 * np.sin(2 * np.pi * 1.7 * tt + 1))
+        f = f * 2 ** ((r.normal(0, 1) * 0.45 * w - 1.6 * w) / 12)
+        ph = 2 * np.pi * np.cumsum(f * wow) / SR
+        if kind == "ep":
+            y = (np.sin(ph) + 0.25 * np.sin(2 * ph) * np.exp(-kk * 6) + 0.12 * np.sin(7.1 * ph) * np.exp(-kk * 14)) * np.exp(-kk * 1.4) * (1 + 0.18 * np.sin(2 * np.pi * 4.2 * kk))
+        else:
+            y = (np.sin(ph) + 0.35 * np.sin(2 * ph)) * np.exp(-kk * 4.0) * np.minimum(1, kk / 0.01)
+        out[j:j + m] += y * gain * np.minimum(1, (m - np.arange(m)) / 2400)
+    t = a; bar = 0
+    while t < b:
+        w = warp0 + (warp1 - warp0) * (t - a) / max(1e-6, b - a); beat = 60 / 64 * (1 + 0.4 * w)
+        ch, bs = CH[bar % 4], BASS[bar % 4]
+        for q in range(4):
+            note(t + q * beat, bs[q], beat * 1.1, "bass", 0.55, w)
+            if q in (1, 3):   # brushes on 2 and 4
+                j = int((t + q * beat - a) * SR); m = min(int(0.35 * SR), n - j)
+                if 0 <= j < n and m > 0: kk = np.arange(m) / SR; out[j:j + m] += self.bp(self.noise(m), 2500, 8000) * np.minimum(1, kk / 0.08) * np.exp(-kk * 9) * 0.08
+        for (q, dd) in ((0.0, 1.4), (1.5, 2.3)):
+            for f in ch: note(t + q * beat + r.uniform(0, 0.02), f, beat * dd + 0.8, "ep", 0.16, w)
+        t += 4 * beat; bar += 1
+    out = self.bp(out.astype(np.float32), 180, 4200)                       # the little speaker in the ceiling
+    e = np.minimum(1, np.arange(n) / SR / 1.0) * np.minimum(1, (n - np.arange(n)) / SR / 1.0)
+    x = (out * e * g).astype(np.float32); self.L[i0:i1] += x; self.R[i0:i1] += x * 0.96
+Mix.lounge = _lounge

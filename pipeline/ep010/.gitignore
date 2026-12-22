@@ -9,3 +9,5 @@ work/
 kokoro.onnx
 voices.bin
 __pycache__/
+work_test/
+ep10_stills.jpg

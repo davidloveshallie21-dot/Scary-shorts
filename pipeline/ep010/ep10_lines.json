@@ -12,14 +12,14 @@
   "ghost"
  ],
  [
-  "It was a photo of Rosalind.",
-  "It was a photo of Rosalind.",
-  0.5,
+  "It was a photo of Rosalind. Taken tonight, through her window.",
+  "It was a photo of Rosalind. Taken tonight, through her window.",
+  0.45,
   "narr"
  ],
  [
-  "Twenty-two years she'd had this salon. Rent was due Friday. She never turned a walk-in away.",
-  "Twenty-two years she'd had this salon. Rent was due Friday. She never turned a walk-in away.",
+  "Twenty-two years in this salon. Rent due Friday. She never turned a walk-in away.",
+  "Twenty-two years in this salon. Rent due Friday. She never turned a walk-in away.",
   0.35,
   "narr"
  ],
@@ -42,15 +42,15 @@
   "narr"
  ],
  [
-  "She swept it all into the corner, on top of a whole week of other people's hair.",
-  "She swept it all into the corner, on top of a whole week of other people's hair.",
+  "She swept it into the corner, on top of a whole week of other people's hair.",
+  "She swept it into the corner, on top of a whole week of other people's hair.",
   2.6,
   "narr"
  ],
  [
-  "Only her cape, on its hook. She laughed at herself.",
-  "Only her cape, on its hook. She laughed at herself.",
-  1.6,
+  "Just the dryer, slipping off its hook. She laughed at herself.",
+  "Just the dryer, slipping off its hook. She laughed at herself.",
+  1.5,
   "narr"
  ],
  [
@@ -86,13 +86,13 @@
  [
   "So she made the last cut.",
   "So she made the last cut.",
-  0.5,
+  0.45,
   "narr"
  ],
  [
   "She set the scissors down, and looked up.",
   "She set the scissors down, and looked up.",
-  2.5,
+  2.4,
   "narr"
  ],
  [
@@ -108,27 +108,27 @@
   "narr"
  ],
  [
-  "Tonight, a tall, thin woman walks into another salon, holding a photo.",
-  "Tonight, a tall, thin woman walks into another salon, holding a photo.",
+  "Somewhere tonight, a tall, thin woman walks into another salon.",
+  "Somewhere tonight, a tall, thin woman walks into another salon.",
   0.25,
   "narr"
  ],
  [
   "Exactly this.",
   "\"Exactly this.\"",
-  0.5,
+  0.45,
   "ghost"
  ],
  [
   "Comment one if you'd finish the cut. Two if you'd run.",
   "Comment 1 if you'd finish the cut. 2 if you'd run.",
-  0.5,
+  0.45,
   "narr"
  ],
  [
-  "If that got you, hit like. Subscribe for a new full story every Friday.",
-  "If that got you, hit like. Subscribe for a new full story every Friday.",
-  0.6,
+  "Liked it? Subscribe, for a new Candle Grim story every Friday.",
+  "Liked it? Subscribe for a new Candlegrim story every Friday.",
+  0.5,
   "narr"
  ]
 ]

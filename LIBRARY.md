@@ -22,6 +22,8 @@ Prefer things never used before; reuse only an entry that hasn't appeared in the
 | the Lodger | `entities.lodger(face, ex, ey, arms)` + `lodger_flat(spr, turn)` + `lodger_unfold(spr, u)` (also long003/long3art) | very tall jointed paper puppet: black card coat glued in layers, brass paper-fastener pins at every joint, long flat paddle hands, round pink painted face with red circle cheeks and a flat square-toothed smile, tall card hat; painted eye-dots slide across the face; sideways it narrows to a pencil line; slides under doors and unfolds like a pop-up book; older victims' faces show through cracks (`face="faces"`) | long003 | long003 |
 | the Cairn Keeper | `entities.cairn_keeper(crack, frame, arms)` + `trail_cairn(n, seed, face, items, names)` + `flat_stone()` | very tall figure built like a trail cairn: legs of stacked flat slate, torso of wide mossy slabs, arms that are long chains of pebbles ending in three splinter-stone fingers, round pale river-stone head with drilled eye hollows and a hairline crack that opens into a jagged pebble-toothed smile; lost hikers' things (faded cap, yellow glove, carabiner on a red strap) wedged between its stones; it never moves on screen, only re-stacks closer between blinks. `trail_cairn` makes the ordinary-looking cairns (optional smiling top stone, tucked items, names scratched into the bottom stones) | ep008 | ep008 |
 | the Stairwright | `pipeline/ep009/ep9art.py`: `stairwright_top(n,a,b,face,seed)`, `stairwright_side(n,a,b,lift)`, `stairwright_face(lift,fingers)` | very long flat body lying along the stairs like a stair runner, dark wood-grain skin with knots, dozens of thin knuckled pale-wood fingers curled over every step edge; a step's nosing peels up into a long narrow face (knot-hole eyes, split-grain splinter smile); never moves on screen, only one step closer after each cut | ep009 | ep009 |
+| the Tress | `pipeline/ep010/ep10art.py`: `tress(rise, arms, blades, dressed, lean, seed)`, `drift()` | hunched figure packed from swept hair clippings of every colour, strands drifting off like smoke, two ragged hollows for eyes, long scissor-blade fingers; slides across tile like hair pulled down a drain; `dressed=True` wears the victim's apron | ep010 | ep010 |
+| the Attendant | `pipeline/ep011/ep11art.py`: `attendant(neck, bend, arms, reach, tilt)`, `attendant_head`, `attendant_scare` | too-tall elevator operator: maroon tunic, brass buttons, pillbox cap, white gloves, gray-green face with a painted-on red smile; never walks; neck longer every time you look away | ep011 | ep011 |
 | the Guest | long002 `long2art.guest(face)` | a tall figure of living candle wax: sliding face, flame eyes, burning wicks for hair, stained lace shawl; grows stronger as candles die | long002 | long002 |
 
 ## Scare sounds
@@ -60,6 +62,15 @@ Prefer things never used before; reuse only an entry that hasn't appeared in the
 | knuckle_count | 7 soft dry knocks, each different, counting up stairs and getting closer | ep009 | ep009 |
 | timber_split | deep splintering crack with a hollow low boom (wood creature scare) | ep009 | ep009 |
 | `Mix.cello` (music bed) | sparse low bowed-cello drone, D minor, long silences, no percussion | ep009 | ep009 |
+| hair_hiss | grainy dry-strand hiss that swells (hair moving) | ep010 | ep010 |
+| shear_snip | one slow blade slide, steel ring, crisp click (only on scissor close-ups) | ep010 | ep010 |
+| blade_sweep | breathy whoosh into a metallic shing (scare) | ep010 | ep010 |
+| dryer_clatter | plastic hair dryer drop, bounce, knocks on its cord (fake-out) | ep010 | ep010 |
+| `Mix.fluoro` + radio lounge (bed, ep010) | fluorescent hum + distant band-limited original lounge chords that warp | ep010 | ep010 |
+| cable_groan | elevator cables straining: deep bending metal moan, juddering creak | ep011 | ep011 |
+| chime_wrong | elevator arrival chime whose second note is flat, late and sagging | ep011 | ep011 |
+| doors_slam_echo | heavy steel doors slamming, long cavernous shaft echo (scare) | ep011 | ep011 |
+| elevator jazz (bed, ep011 `Mix.lounge`) | original slow e-piano lounge jazz from a ceiling speaker, detuning with `warp` | ep011 | ep011 |
 | `Mix.gravel_steps` | boots on a gravel trail (crunchy bursts) | ep008 | ep008 |
 | `Mix.flutter` | soft moths batting against a lampshade (bed texture) | ep007 | ep007 |
 | RETIRED: `Mix.steps`, `Mix.boom`, `Mix.sting`, `scream_burst` | the owner hears these as "the same sounds as before" — never use again | ep1 | long001 |

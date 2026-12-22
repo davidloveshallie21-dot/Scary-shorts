@@ -435,3 +435,76 @@ def _cello(self, a, b, freqs, g=0.2, swell=1.5):
     e = np.minimum(1, t / swell) * np.minimum(1, (t[-1] - t) / swell) * (0.85 + 0.15 * np.sin(2 * np.pi * 0.23 * t))
     x = (x * e * g / len(freqs)).astype(np.float32); self.L[i0:i1] += x * 0.95; self.R[i0:i1] += x * 1.05
 Mix.cello = _cello
+
+# ---- added for ep010 (The Last Walk-In: the Tress)
+def _scare_v8(kind, rng=None):
+    r = rng or np.random.default_rng(7)
+    def bp(x, lo, hi): return sosfilt(butter(2, [lo, hi], "bandpass", fs=SR, output="sos"), x)
+    def lp(x, f): return sosfilt(butter(2, f, "lowpass", fs=SR, output="sos"), x)
+    def hp(x, f): return sosfilt(butter(2, f, "highpass", fs=SR, output="sos"), x)
+    if kind == "hair_hiss":      # thousands of dry strands dragging over tile: a soft, grainy hiss that swells (3.5 s)
+        n, k = _seg(3.5); x = r.normal(0, 1, n)
+        grain = np.abs(r.normal(0, 1, n)) ** 3; grain = np.convolve(grain, np.ones(60) / 60, "same")    # crackly strand texture
+        y = bp(x, 2500, 9000) * (0.4 + grain) + 0.25 * bp(x, 600, 1800) * grain
+        sway = 0.75 + 0.25 * np.sin(2 * np.pi * (0.9 + 0.6 * k) * k)
+        return y * np.clip(k / 2.6, 0, 1) ** 1.6 * sway * np.clip((k[-1] - k) / 0.25, 0, 1)
+    if kind == "shear_snip":     # one slow, crisp pair of shears closing: blade slide (rising steel ring) then a bright click
+        n, k = _seg(0.9); x = r.normal(0, 1, n)
+        slide = bp(x, 3000, 9000) * np.clip(k / 0.28, 0, 1) * (k < 0.30) * 0.35
+        ring = sum(np.sin(2 * np.pi * f * k) / (i + 1) for i, f in enumerate((3120, 4410, 6230))) * np.exp(-np.clip(k - 0.30, 0, None) * 18) * (k >= 0.30) * 0.25
+        ct = np.clip(k - 0.30, 0, None); click = hp(x, 1800) * np.exp(-ct * 220) * (k >= 0.30) * 1.4
+        return slide + ring + click
+    if kind == "blade_sweep":    # the scare: a breathy whoosh rushing in, then a sharp metallic SHING of many blades opening at once
+        n, k = _seg(2.4); x = r.normal(0, 1, n); t0 = 0.18; ct = np.clip(k - t0, 0, None)
+        whoosh = bp(x, 400, 5000) * np.clip(k / t0, 0, 1) ** 2 * np.exp(-ct * 6) * 0.9
+        shing = 0
+        for f, d in ((2210, 2.2), (2953, 2.6), (3720, 3.1), (4489, 3.6), (5850, 4.4), (1475, 1.8)):
+            ph = 2 * np.pi * f * (1 + 0.02 * np.exp(-ct * 8)) * ct
+            shing = shing + np.sin(ph) * np.exp(-ct * d)
+        shing = shing * (k >= t0) * 0.55 + hp(x, 3000) * np.exp(-ct * 60) * (k >= t0) * 1.2
+        body = np.sin(2 * np.pi * 70 * ct) * np.exp(-ct * 9) * (k >= t0) * 0.5
+        return whoosh + shing + body
+    if kind == "dryer_clatter":  # a plastic hair dryer hitting a counter edge, a hollow bounce, then swinging and knocking on its cord
+        n, k = _seg(1.6); x = r.normal(0, 1, n); out = np.zeros(n)
+        for s, g, f in ((0.0, 1.0, 620), (0.13, 0.55, 760), (0.42, 0.25, 540), (0.78, 0.15, 580)):
+            ct = np.clip(k - s, 0, None); on = k >= s
+            out += on * g * (bp(x, 700, 4500) * np.exp(-ct * 90) + 0.9 * np.sin(2 * np.pi * f * ct) * np.exp(-ct * 35) + 0.5 * np.sin(2 * np.pi * f * 2.3 * ct) * np.exp(-ct * 50))
+        return out
+    return None
+_old_scare_sound_v7 = scare_sound
+def scare_sound(kind, rng=None):
+    v = _scare_v8(kind, rng)
+    return v if v is not None else _old_scare_sound_v7(kind, rng)
+SCARES = SCARES + ("hair_hiss", "shear_snip", "blade_sweep", "dryer_clatter")
+
+def _fluoro(self, a, b, g=0.05):
+    """(ep010) a humming fluorescent tube: 120 Hz mains hum with buzzy harmonics, a faint ballast whine and slow flicker"""
+    i0, i1 = max(0, int(a * SR)), min(self.N, int(b * SR)); t = np.arange(i1 - i0) / SR
+    x = sum(np.sin(2 * np.pi * 120 * h * t + h) / h ** 1.1 for h in range(1, 12)) * 0.3
+    x += 0.05 * np.sin(2 * np.pi * 7800 * t) + 0.04 * self.bp(self.noise(i1 - i0), 2000, 5000)
+    fl = 0.85 + 0.15 * np.sin(2 * np.pi * 0.31 * t) * np.sin(2 * np.pi * 0.07 * t + 1)
+    e = np.minimum(1, t / 1.0) * np.minimum(1, (t[-1] - t) / 0.5)
+    x = (x * fl * e * g).astype(np.float32); self.L[i0:i1] += x; self.R[i0:i1] += x
+Mix.fluoro = _fluoro
+
+LOUNGE_CHORDS = (   # (ep010) original slow lounge progression, 4.4 s each: Dbmaj9, Bbm9, Gbmaj7#11, Ab7sus -> loops
+    (138.6, 174.6, 207.7, 261.6, 311.1), (116.5, 138.6, 174.6, 207.7, 261.6), (92.5, 116.5, 174.6, 185.0, 261.6), (103.8, 138.6, 155.6, 185.0, 233.1))
+def _lounge(self, a, b, g=0.15, warp=(0.0, 1.0, 0.0, 1.0), seed=0):
+    """(ep010) a far-off little radio: electric-piano lounge chords, slowed and warped (wow + downward drift), radio band-limited.
+    warp = (w0, w1, t0, t1): warp depth rises from w0 to w1 between t0 and t1"""
+    i0, i1 = max(0, int(a * SR)), min(self.N, int(b * SR)); t = np.arange(i1 - i0) / SR + a; x = np.zeros(i1 - i0)
+    w0, w1, ta, tb = warp; wd = w0 + (w1 - w0) * np.clip((t - ta) / max(0.1, tb - ta), 0, 1)
+    wow = 1 + (0.004 + 0.02 * wd) * np.sin(2 * np.pi * 0.45 * t) - 0.03 * wd          # pitch wobble + sag
+    ph_t = np.cumsum(wow) / SR
+    dur = 4.4
+    for ci in range(int((b - a) / dur) + 2):
+        st = a + ci * dur; ch = LOUNGE_CHORDS[(ci + seed) % 4]; ct = ph_t - (st - a) * 1.0
+        on = (t >= st) & (t < st + dur + 1.5)
+        if not on.any(): continue
+        env = np.exp(-np.clip(t - st, 0, None) * 0.7) * np.minimum(1, np.clip(t - st, 0, None) / 0.02)
+        for f in ch:
+            x += on * env * (np.sin(2 * np.pi * f * ct) + 0.25 * np.sin(2 * np.pi * 2 * f * ct) * np.exp(-np.clip(t - st, 0, None) * 2)) / len(ch)
+    x = self.bp(x.astype(np.float32), 280, 2800) * 1.6 + 0.03 * self.bp(self.noise(i1 - i0), 1000, 5000)   # radio band + a little static
+    e = np.minimum(1, (t - a) / 1.5) * np.minimum(1, (b - t) / 0.8)
+    x = (x * e * g).astype(np.float32); self.L[i0:i1] += x * 1.05; self.R[i0:i1] += x * 0.9
+Mix.lounge = _lounge
