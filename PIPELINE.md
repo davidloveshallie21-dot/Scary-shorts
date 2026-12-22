@@ -1,4 +1,5 @@
 # CANDLEGRIM – channel pipeline
+> Read CHANNEL_NOTES.md first: the owner's decisions, taste, rejected ideas and working style.
 
 ## CHANNEL NAME = CANDLEGRIM (owner, 2026-12-22) — replaces "Dread Archive" and "Night Shift Tales" EVERYWHERE
 - Title cards: `CANDLEGRIM · TALE #NNN` (long videos keep their LONG.md numbering). End cards: `CANDLEGRIM` + the subscribe line. Descriptions/hashtags: #candlegrim (never #dreadarchive). Upload kits and scheduled tasks use Candlegrim.
