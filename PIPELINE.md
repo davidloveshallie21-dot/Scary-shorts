@@ -6,6 +6,13 @@
 - Handle: the owner will switch to @Candlegrim when YouTube allows (after ~2026-12-26). Until then the old handle @DREAD-ARCGIVE still works.
 
 
+## GRIM = the channel's mascot (owner art, 2026-12-22) — appears in EVERY video
+- Grim is a tall, pale, hairless creature with huge black eyes and a needle-tooth grin who watches from behind door frames. Art (owner-supplied, painted style; never redraw or recolor him, only scale/darken to match a scene's light): `pipeline/shared/mascot/grim-peek-post.png` (peeking from behind a wooden post, post included), `grim-full-body.png` / `grim-full-body-b.png` (standing, claws out), `grim-original-brand-art.png` (the brand art used for the banner + profile picture; `pipeline/branding/grim_brand.py` builds those).
+- **Hide Grim once in every Short and every long video** (this is the HIDDEN DETAIL engagement booster): ~1-1.5 s, small, in a dark doorway/corner/background or peeking from behind a frame at a shot edge, lit to match the scene, NO sound cue, never over a face or caption. Log its timestamp in outline.md and upload.md. Pinned comment: "Did you spot Grim? 👀 Drop the timestamp." (vary wording).
+- End cards: Grim peeks in from the side next to the CANDLEGRIM / like / subscribe text.
+- Grim is the channel's watcher, never the story's monster (each story still gets its own new creature). Keep him rare on screen so finding him stays fun.
+- These PNGs are assets, so committing them is fine (the no-media rule is about rendered videos/audio).
+
 ## WEEKLY BATCH (owner, 2026-12-21) — REPLACES every earlier schedule, length and Short rule below
 - **SCHEDULE (owner, 2026-12-21, final):** the batch runs every MONDAY and makes 7 Shorts + 1 long video. ONE Short auto-uploads EVERY day at 6:00 PM ET (task "daily Short upload", Windsor.ai, 1 upload/day): Mon, Tue, Wed, Thu, Sat, Sun = 6 standalone Shorts, each its own complete story; FRIDAY = a teaser Short for that week's long story (best hook + a scare, 60-90 s, ending "Full story on the channel now - subscribe"). The owner uploads the long video by hand on Friday (~5 PM ET, before the teaser goes up). EVERY video asks viewers to subscribe.
 - **One run a week, everything on day 1.** Each batch = ONE 25-35 min long story (posted by the owner on FRIDAY) + 7 vertical Shorts: 6 standalone original 65-90 s stories plus Friday's teaser for the long story (see SCHEDULE). Plus all thumbnails/covers and one upload kit. The old daily Short tasks are paused; no 15-minute videos.
