@@ -1,0 +1,11 @@
+vo/*
+!vo/timeline.json
+work/
+*.log
+*.time
+*.mp4
+*.jpg
+*.wav
+kokoro.onnx
+voices.bin
+__pycache__/
