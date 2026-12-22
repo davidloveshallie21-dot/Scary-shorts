@@ -7,7 +7,10 @@ Read this before any work on the channel. PIPELINE.md holds the build rules; thi
 - **Goal (owner):** "We are going to make an awesome channel." Growth, subscribers, likes, comments, interaction. Owner has a limited budget: **do it right the first time, no re-renders.** Owner also runs other important daily tasks (trading scans) — keep compute lean.
 - **Audience (YouTube analytics, Dec 2026):** 25-34 (53%), 71% male, ~70% US. Week of Dec 15-22: ~2.0K views, 42 likes, 5 comments, 10 shares, 5 subscribers. Shorts get 150-200 views each (ep009 "The 14th Step": 201 views / 4 likes in 12 h, best so far); long videos only 12-79 views.
 
-## Schedule (final, 2026-12-21)
+## Schedule (2026-12-22: owner asked to spread work out — his Claude usage also runs his trading; nothing before 4 PM ET)
+- **Daily 4:17 PM ET:** make one Short, auto-upload at 6:00 PM ET. **Saturday 4:47 PM ET:** make next Friday's long video + its teaser. Never batch a week in one day (the 5-hour usage limit was hit on 2026-12-22 doing that).
+
+### Older schedule (2026-12-21, retired)
 - **Monday** scheduled task (10:47 AM ET) makes the whole week: 6 standalone Shorts + 1 long video (25-35 min) + its teaser Short.
 - **One Short auto-uploads every day at 6:00 PM ET** via Windsor.ai (free plan: 1 upload/day) — Mon, Tue, Wed, Thu, Sat, Sun = standalone Shorts; **Friday = the teaser Short** for the long story. Task: "CANDLEGRIM daily Short upload".
 - **Friday:** owner uploads the long video by hand (~5 PM ET).
