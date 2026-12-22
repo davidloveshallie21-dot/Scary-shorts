@@ -21,6 +21,7 @@ Prefer things never used before; reuse only an entry that hasn't appeared in the
 | the Moth Groom | `moth_groom(frame, spread, lean)` + `moth()` | gaunt figure in an old black wedding tailcoat (wing collar, wilted boutonniere, long gray-gloved fingers); head is a packed swarm of pale moths, two big moths' eyespots stare like eyes; head bursts apart (`spread`) | ep007 | ep007 |
 | the Lodger | `entities.lodger(face, ex, ey, arms)` + `lodger_flat(spr, turn)` + `lodger_unfold(spr, u)` (also long003/long3art) | very tall jointed paper puppet: black card coat glued in layers, brass paper-fastener pins at every joint, long flat paddle hands, round pink painted face with red circle cheeks and a flat square-toothed smile, tall card hat; painted eye-dots slide across the face; sideways it narrows to a pencil line; slides under doors and unfolds like a pop-up book; older victims' faces show through cracks (`face="faces"`) | long003 | long003 |
 | the Cairn Keeper | `entities.cairn_keeper(crack, frame, arms)` + `trail_cairn(n, seed, face, items, names)` + `flat_stone()` | very tall figure built like a trail cairn: legs of stacked flat slate, torso of wide mossy slabs, arms that are long chains of pebbles ending in three splinter-stone fingers, round pale river-stone head with drilled eye hollows and a hairline crack that opens into a jagged pebble-toothed smile; lost hikers' things (faded cap, yellow glove, carabiner on a red strap) wedged between its stones; it never moves on screen, only re-stacks closer between blinks. `trail_cairn` makes the ordinary-looking cairns (optional smiling top stone, tucked items, names scratched into the bottom stones) | ep008 | ep008 |
+| the Stairwright | `pipeline/ep009/ep9art.py`: `stairwright_top(n,a,b,face,seed)`, `stairwright_side(n,a,b,lift)`, `stairwright_face(lift,fingers)` | very long flat body lying along the stairs like a stair runner, dark wood-grain skin with knots, dozens of thin knuckled pale-wood fingers curled over every step edge; a step's nosing peels up into a long narrow face (knot-hole eyes, split-grain splinter smile); never moves on screen, only one step closer after each cut | ep009 | ep009 |
 | the Guest | long002 `long2art.guest(face)` | a tall figure of living candle wax: sliding face, flame eyes, burning wicks for hair, stained lace shawl; grows stronger as candles die | long002 | long002 |
 
 ## Scare sounds
@@ -55,6 +56,10 @@ Prefer things never used before; reuse only an entry that hasn't appeared in the
 | stone_click | one small flat stone set down on another (use for tension, not a scare) | ep008 | ep008 |
 | rock_tumble | a kicked cairn: a dozen stones clattering down and rolling | ep008 | ep008 |
 | stone_grind | slow crunching grind with a low moan (stone forming under skin) | ep008 | ep008 |
+| board_settle | one old wooden step bowing under weight: sagging low groan, fibrous dry ticks, soft thump (not a looped creak) | ep009 | ep009 |
+| knuckle_count | 7 soft dry knocks, each different, counting up stairs and getting closer | ep009 | ep009 |
+| timber_split | deep splintering crack with a hollow low boom (wood creature scare) | ep009 | ep009 |
+| `Mix.cello` (music bed) | sparse low bowed-cello drone, D minor, long silences, no percussion | ep009 | ep009 |
 | `Mix.gravel_steps` | boots on a gravel trail (crunchy bursts) | ep008 | ep008 |
 | `Mix.flutter` | soft moths batting against a lampshade (bed texture) | ep007 | ep007 |
 | RETIRED: `Mix.steps`, `Mix.boom`, `Mix.sting`, `scream_burst` | the owner hears these as "the same sounds as before" — never use again | ep1 | long001 |

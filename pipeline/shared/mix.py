@@ -383,3 +383,55 @@ def _gravel_steps(self, a, b, step=0.48, g=0.3):
         x = self.bp(self.noise(n), 800, 5000) * (self.rng.random(n) > 0.6) * np.exp(-k * 18) + self.lp(self.noise(n), 300) * np.exp(-k * 30) * 0.6
         self.hit(s, x.astype(np.float32), g * self.rng.uniform(0.7, 1.0), self.rng.uniform(-0.2, 0.2)); s += step * self.rng.uniform(0.92, 1.08)
 Mix.gravel_steps = _gravel_steps
+
+# ---- added for ep009 (The 14th Step: the Stairwright)
+def _scare_v7(kind, rng=None):
+    r = rng or np.random.default_rng(91)
+    def bp(x, lo, hi): return sosfilt(butter(2, [lo, hi], "bandpass", fs=SR, output="sos"), x)
+    def lp(x, f): return sosfilt(butter(2, f, "lowpass", fs=SR, output="sos"), x)
+    if kind == "board_settle":   # one old wooden step bowing under heavy weight: a low wooden groan with a fibrous crackle (not a looped creak)
+        n, k = _seg(1.5); f0 = r.uniform(70, 90)
+        f = f0 * (1 + 0.25 * np.exp(-k * 3)) * (1 + 0.02 * np.sin(2 * np.pi * 5.3 * k))   # pitch sags as the board bows
+        ph = 2 * np.pi * np.cumsum(f) / SR
+        groan = (np.sin(ph) + 0.5 * np.sin(2 * ph + 0.3) + 0.3 * np.sin(3.1 * ph)) * (1 + 0.6 * r.normal(0, 1, n).cumsum() / np.sqrt(n))
+        groan = bp(groan, 60, 900) * np.minimum(1, k / 0.12) * np.exp(-np.maximum(0, k - 0.5) * 2.2)
+        fib = np.zeros(n); ts = np.sort(r.uniform(0.05, 0.9, 26)) ** 1.3
+        for s in ts:   # wood fibres giving: tiny dry ticks, denser at the start of the load
+            i = int(s * SR); m = int(0.012 * SR); fib[i:i + m] += r.normal(0, 1, m) * np.exp(-np.arange(m) / (m / 4)) * r.uniform(0.3, 1.0)
+        thump = np.sin(2 * np.pi * 48 * k) * np.exp(-k * 9) * 0.8
+        return 0.9 * groan + 0.55 * bp(fib, 1200, 6000) + thump
+    if kind == "knuckle_count":   # soft dry knocks counting up the steps, each a little different, slowly coming closer
+        n, k = _seg(3.6); x = np.zeros(n); s = 0.0
+        for j in range(7):
+            m = int(0.09 * SR); kk = np.arange(m) / SR; f0 = r.uniform(380, 620)
+            knock = (np.sin(2 * np.pi * f0 * kk) + 0.5 * np.sin(2 * np.pi * f0 * 2.6 * kk)) * np.exp(-kk * r.uniform(70, 110)) + 0.5 * bp(r.normal(0, 1, m), 1500, 5000) * np.exp(-kk * 160)
+            i = int(s * SR); x[i:i + m] += knock * (0.35 + 0.1 * j) * r.uniform(0.85, 1.1)
+            s += r.uniform(0.42, 0.56) * (1 - j * 0.03)
+        return lp(x, 3500)
+    if kind == "timber_split":   # the scare: a deep splintering crack with a hollow low boom
+        n, k = _seg(2.6)
+        crack = r.normal(0, 1, n) * np.exp(-k * 14) * 1.6
+        spl = np.zeros(n)
+        for s in np.sort(r.uniform(0, 0.45, 40)):
+            i = int(s * SR); m = int(0.02 * SR); spl[i:i + m] += r.normal(0, 1, m) * np.exp(-np.arange(m) / (m / 3)) * r.uniform(0.4, 1.2) * (1 - s)
+        boom = np.sin(2 * np.pi * (44 + 30 * np.exp(-k * 6)) * k) * np.exp(-k * 1.6) * 1.5
+        hollow = bp(r.normal(0, 1, n), 120, 320) * np.exp(-k * 2.5) * 1.2       # the hollow stairwell body resonating
+        return bp(crack, 300, 7000) + bp(spl, 900, 8000) * 1.2 + boom + hollow
+    return None
+_old_scare_sound_v6 = scare_sound
+def scare_sound(kind, rng=None):
+    v = _scare_v7(kind, rng)
+    return v if v is not None else _old_scare_sound_v6(kind, rng)
+SCARES = SCARES + ("board_settle", "knuckle_count", "timber_split")
+
+def _cello(self, a, b, freqs, g=0.2, swell=1.5):
+    """(ep009) sparse low bowed-cello drone: sawtooth-like harmonics, slow bow swell, gentle vibrato and bow noise"""
+    i0, i1 = max(0, int(a * SR)), min(self.N, int(b * SR)); t = np.arange(i1 - i0) / SR; x = np.zeros(i1 - i0)
+    for f in freqs:
+        vib = 1 + 0.004 * np.sin(2 * np.pi * 5.1 * t + f)
+        ph = 2 * np.pi * np.cumsum(f * vib) / SR
+        x += sum(np.sin(h * ph) / h ** 1.3 for h in range(1, 9))
+    x = sosfilt(butter(2, 1400, "lowpass", fs=SR, output="sos"), x) + 0.04 * self.bp(self.noise(i1 - i0), 300, 2000)
+    e = np.minimum(1, t / swell) * np.minimum(1, (t[-1] - t) / swell) * (0.85 + 0.15 * np.sin(2 * np.pi * 0.23 * t))
+    x = (x * e * g / len(freqs)).astype(np.float32); self.L[i0:i1] += x * 0.95; self.R[i0:i1] += x * 1.05
+Mix.cello = _cello

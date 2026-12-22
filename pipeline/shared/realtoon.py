@@ -36,6 +36,8 @@ class Look:
     shoulder_k: float = 1.0
     cap: tuple = None
     glasses: bool = False
+    beard: tuple = None             # (ep009) trimmed full beard colour
+    temples: tuple = None           # (ep009) gray at the temples colour
 
 class RT(Toon):
     """Toon + a soft hand-painted shadow layer (blurred, multiplied in at done())"""
@@ -120,9 +122,19 @@ def person(st: Look, pose="idle", eyes="open", mouth="closed", look=(0.0, 0.0), 
             else:
                 t.line(P([(s * 150, 410), (s * 100, 428), (s * 40, 430), (s * 10, 422)]), INK, 1)
                 t.shadow(P([(s * 150, 412), (s * 100, 430), (s * 40, 432), (s * 12, 424), (s * 40, 446), (s * 100, 446), (s * 150, 428)]), 100)
-    if st.top_style in ("tshirt", "sweater", "hoodie"):
+    if st.top_style in ("tshirt", "sweater"):
         t.arc((X(-78), Y(170), X(78), Y(262)), 10, 170, INK, FINE); t.arc((X(-70), Y(186), X(70), Y(250)), 10, 170, _sk(st.top, 0.7), FINE)  # crew neck seam
         t.line(P([(-B["hip"] + 6, 900), (B["hip"] - 6, 900)]), _sk(TOPC, 0.6), 1)  # hem
+    if st.top_style == "hoodie":   # (ep009) open zip hoodie over a colored tee (top2): hood roll, zipper edges, drawstrings, pocket
+        tc = st.top2; hdc = _sk(TOPC, 0.86)
+        t.poly(P([(-60, 236), (60, 236), (76, 1000), (-76, 1000)]), tc, FINE, INK)                       # the tee showing in the opening
+        t.arc((X(-58), Y(196), X(58), Y(262)), 10, 170, _sk(tc, 0.7), FINE)                              # tee neckline
+        for s_ in (-1, 1):
+            t.line(P([(s_ * 58, 236), (s_ * 76, 1000)]), INK, FINE); t.line(P([(s_ * 64, 240), (s_ * 82, 1000)]), (150, 150, 156), 2)   # zipper tape
+            t.poly(P([(s_ * 60, 200), (s_ * 140, 214), (s_ * 172, 250), (s_ * 120, 270), (s_ * 66, 250)]), hdc, FINE, INK)         # hood roll around the neck
+            t.line(P([(s_ * 72, 262), (s_ * 78, 420)]), (232, 228, 220), 3); t.ell((X(s_ * 78 - 6), Y(414), X(s_ * 78 + 6), Y(432)), (180, 176, 170), 1, INK)  # drawstring + tip
+        for s_ in (-1, 1): t.poly(P([(s_ * 80, 760), (s_ * (B["waist"] + 8), 770), (s_ * (B["hip"] - 10), 900), (s_ * 86, 900)]), _sk(TOPC, 0.94), 1, INK)   # pocket halves
+        t.line(P([(-B["hip"] + 6, 940), (B["hip"] - 6, 940)]), _sk(TOPC, 0.6), 1)
     if st.top_style in ("jacket", "coat"):
         t.smooth = False
         t.poly(P([(-62, 205), (0, 330), (62, 205)]), st.top2, FINE, INK)
@@ -232,6 +244,14 @@ def person(st: Look, pose="idle", eyes="open", mouth="closed", look=(0.0, 0.0), 
     t.shadow(P([(-20, 66), (0, 72), (20, 66), (0, 80)]), 110)
     t.shadow(P([(4, 0), (14, 30), (22, 50), (12, 52), (6, 30)]), 90)   # side of the nose
     t.shadow(P([(-16, 128), (0, 134), (16, 128), (0, 140)]), 90)       # under the lower lip
+    if st.beard:   # (ep009) trimmed beard: jaw + chin mass with a mustache, mouth gap left open
+        bd = st.beard; bdd = _sk(bd, 0.65)
+        t.poly(P([(-118, 30), (-112, 80), (-98, 118), (-72, 148), (-34, 168), (0, 174), (34, 168), (72, 148), (98, 118), (112, 80), (118, 30),
+                  (104, 40), (90, 86), (60, 104), (40, 88), (22, 84), (0, 86), (-22, 84), (-40, 88), (-60, 104), (-90, 86), (-104, 40)]), bd, 1, INK)
+        t.poly(P([(-50, 96), (-24, 80), (0, 84), (24, 80), (50, 96), (40, 100), (0, 92), (-40, 100)]), bd, 1, INK)   # mustache
+        for k in range(14):
+            a = -1 + k / 6.5; x0 = a * 96; t.line(P([(x0, 112 + 30 * (1 - abs(a))), (x0 * 0.96, 128 + 36 * (1 - abs(a)))]), bdd, 1)
+        t.shadow(P([(40, 120), (90, 96), (106, 50), (112, 80), (96, 120), (60, 150), (30, 162)]), 90)
     # mouth
     my = 104; lip = st.lips if f else _sk(sk, 0.72)
     if st.monster or mouth == "grin":
@@ -333,6 +353,8 @@ def person(st: Look, pose="idle", eyes="open", mouth="closed", look=(0.0, 0.0), 
             t.poly(P(outer + inner), hc, 0); HAIR_POLY.append(outer + inner); t.line(P(outer), INK, LINE); t.line(P(inner + [outer[0]]), INK, 1); t.line(P([outer[-1], inner[0]]), INK, LINE)
             t.line(P([(-90, -160), (-30, -196), (30, -198)]), hl, 4)
             strands((0, -206), [(-100, -60), (-60, -92), (0, -94), (60, -92), (100, -60)])
+            if st.temples:   # (ep009) gray at the temples
+                for s_ in (-1, 1): t.poly(P([(s_ * 108, -30), (s_ * 106, -78), (s_ * 92, -86), (s_ * 116, -110), (s_ * 122, -60), (s_ * 118, -20)]), st.temples, 1, INK)
     elif st.hair_style == "bun":   # (ep007) hair pulled back smooth into a round bun on the crown
         t.ell((X(-74), Y(-300), X(74), Y(-176)), hc, LINE, INK)                         # the bun
         for k in range(4): t.arc((X(-58 + k * 8), Y(-286 + k * 6), X(58 - k * 8), Y(-190 - k * 4)), 200 + k * 20, 340 + k * 10, hd, 1)
