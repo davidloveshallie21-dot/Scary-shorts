@@ -24,6 +24,8 @@ Prefer things never used before; reuse only an entry that hasn't appeared in the
 | the Stairwright | `pipeline/ep009/ep9art.py`: `stairwright_top(n,a,b,face,seed)`, `stairwright_side(n,a,b,lift)`, `stairwright_face(lift,fingers)` | very long flat body lying along the stairs like a stair runner, dark wood-grain skin with knots, dozens of thin knuckled pale-wood fingers curled over every step edge; a step's nosing peels up into a long narrow face (knot-hole eyes, split-grain splinter smile); never moves on screen, only one step closer after each cut | ep009 | ep009 |
 | the Tress | `pipeline/ep010/ep10art.py`: `tress(rise, arms, blades, dressed, lean, seed)`, `drift()` | hunched figure packed from swept hair clippings of every colour, strands drifting off like smoke, two ragged hollows for eyes, long scissor-blade fingers; slides across tile like hair pulled down a drain; `dressed=True` wears the victim's apron | ep010 | ep010 |
 | the Attendant | `pipeline/ep011/ep11art.py`: `attendant(neck, bend, arms, reach, tilt)`, `attendant_head`, `attendant_scare` | too-tall elevator operator: maroon tunic, brass buttons, pillbox cap, white gloves, gray-green face with a painted-on red smile; never walks; neck longer every time you look away | ep011 | ep011 |
+| the Gift-Giver (human) | `pipeline/ep012/ep12art.py`: `gift_giver(turn, hat, hands)`, `giver_gap(k, blow)` | very tall narrow man in a long gray overcoat, scarf, dark gloves and a striped paper party hat; always out of focus, never faces the camera; stoops into a door gap with a party blower | ep012 | ep012 |
+| the Underice | `pipeline/ep013/ep13art.py`: `underice(press, tap, reach, mouth, eyes, seed, ferns)`, `ui_head`, `ui_hand`, `frost_fern`; Part 2 extras in `pipeline/ep014/ep14art.py` | drowned-white glowing figure that lives under lake ice: lantern eyes, slit nose, far-too-wide smile of translucent teeth, hair spreading as frost ferns, long jointed tapping fingers; presses up against the ice; breaks the surface once | ep013 | ep014 |
 | the Guest | long002 `long2art.guest(face)` | a tall figure of living candle wax: sliding face, flame eyes, burning wicks for hair, stained lace shawl; grows stronger as candles die | long002 | long002 |
 
 ## Scare sounds
@@ -71,6 +73,16 @@ Prefer things never used before; reuse only an entry that hasn't appeared in the
 | chime_wrong | elevator arrival chime whose second note is flat, late and sagging | ep011 | ep011 |
 | doors_slam_echo | heavy steel doors slamming, long cavernous shaft echo (scare) | ep011 | ep011 |
 | elevator jazz (bed, ep011 `Mix.lounge`) | original slow e-piano lounge jazz from a ceiling speaker, detuning with `warp` | ep011 | ep011 |
+| tape_tear | slow tape peel + paper crinkle + one long tear (gift opening) | ep012 | ep012 |
+| key_turn | deadbolt thumb-turned from inside: clicks, dry slide, heavy clunk | ep012 | ep012 |
+| party_horn_dead | paper party blower blast that deflates and wheezes out, silence, hard low thud (scare) | ep012 | ep012 |
+| `Mix.music_box` (bed) | original 3/4 carol-like waltz on comb tines; spring runs down (tempo drags, detunes) | ep012 | ep012 |
+| ice_sing | real lake-ice 'pew' chirps, deep whoomp, singing tail | ep013 | ep014 |
+| under_knock | muffled knocks through ice in a family rhythm (`dist` = depth) | ep013 | ep014 |
+| ice_crack_ring | crackle racing round a ring, heavy boom, ice sheet ringing (cliffhanger hit) | ep013 | ep013 |
+| ice_slap | flat palm thud under ice + ring + slosh (scare) | ep014 | ep014 |
+| surface_gasp | water bursting up, droplets, long rattling inhale (scare) | ep014 | ep014 |
+| `Mix.cold_wind` + `Mix.glass` (bed) | thin hissing wind with faint whistle + sparse high bowed-glass drones | ep013 | ep014 |
 | `Mix.gravel_steps` | boots on a gravel trail (crunchy bursts) | ep008 | ep008 |
 | `Mix.flutter` | soft moths batting against a lampshade (bed texture) | ep007 | ep007 |
 | RETIRED: `Mix.steps`, `Mix.boom`, `Mix.sting`, `scream_burst` | the owner hears these as "the same sounds as before" — never use again | ep1 | long001 |
