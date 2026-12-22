@@ -1,10 +1,11 @@
 """Channel branding in the official style: profile picture (800x800) + banner (2560x1440, text inside the 1546x423 safe area).
-usage: python3 brand.py "DREAD ARCHIVE" """
+usage: python3 brand.py "CANDLEGRIM" outdir   (one-word names split as CANDLE + GRIM, GRIM in red) """
 import sys, math, numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from rt2 import Canvas
 
-NAME = sys.argv[1] if len(sys.argv) > 1 else "DREAD ARCHIVE"
+NAME = sys.argv[1] if len(sys.argv) > 1 else "CANDLEGRIM"
+OUT = sys.argv[2] if len(sys.argv) > 2 else "/home/claude"
 ANTON = "/usr/share/fonts/truetype/google-fonts/ofl/anton/Anton-Regular.ttf"
 rng = np.random.default_rng(13)
 
@@ -66,15 +67,53 @@ def shelves(c, W, H, x0, x1):
                 c.ell((x + bw / 2 - 7, sy + 240 - bh * 0.28 - 7, x + bw / 2 + 7, sy + 240 - bh * 0.28 + 7), (40, 34, 30), 1)
                 x += bw + int(rng.integers(4, 14))
 
+FLAMES = []
+def candle_wall(c, W, H):
+    """old stone wall with wooden ledges full of melted candles at different heights (flames collected in FLAMES for glow)"""
+    stone, mortar = (44, 40, 42), (28, 25, 27)
+    c.shape([(0, 0), (W, 0), (W, H), (0, H)], mortar, 0, smooth=False)
+    for r, y in enumerate(range(0, H, 110)):
+        off = 0 if r % 2 == 0 else 120
+        for x in range(-240 + off, W, 240):
+            t = int(rng.integers(-8, 9)); col = tuple(int(v + t) for v in stone)
+            c.shape([(x + 6, y + 6), (x + 234, y + 6), (x + 234, y + 104), (x + 6, y + 104)], col, 1.6, smooth=False)
+    for ly in (430, 860, 1250):
+        c.shape([(0, ly), (W, ly), (W, ly + 34), (0, ly + 34)], (64, 46, 34), 2.2, smooth=False)
+        c.shape([(0, ly + 34), (W, ly + 34), (W, ly + 46), (0, ly + 46)], (34, 24, 18), 0, smooth=False)
+        x = int(rng.integers(20, 120))
+        while x < W - 60:
+            n = int(rng.integers(1, 4))
+            for k in range(n):
+                cw = int(rng.integers(26, 46)); ch = int(rng.integers(60, 230)); cx0 = x + k * (cw + 6)
+                wax = [(222, 210, 182), (200, 186, 160), (176, 160, 138)][int(rng.integers(0, 3))]
+                c.shape([(cx0, ly - ch), (cx0 + cw, ly - ch), (cx0 + cw, ly), (cx0, ly)], wax, 1.6, smooth=False)
+                for dpos in rng.integers(0, cw, 2):                                   # drips
+                    dl = int(rng.integers(14, 60)); c.stroke([(cx0 + dpos, ly - ch), (cx0 + dpos, ly - ch + dl)], 5, wax)
+                c.shape([(cx0 - 8, ly), (cx0 + cw + 8, ly), (cx0 + cw + 14, ly + 10), (cx0 - 14, ly + 10)], wax, 1.2)   # puddle
+                fx, fy = cx0 + cw / 2, ly - ch
+                c.stroke([(fx, fy), (fx, fy - 10)], 2, (30, 26, 22))
+                if rng.random() < 0.82:                                                # a few are blown out
+                    c.shape([(fx, fy - 46), (fx + 9, fy - 22), (fx + 6, fy - 10), (fx, fy - 7), (fx - 6, fy - 10), (fx - 9, fy - 22)], (255, 196, 104), 0)
+                    c.shape([(fx, fy - 30), (fx + 4, fy - 16), (fx, fy - 9), (fx - 4, fy - 16)], (255, 246, 214), 0)
+                    FLAMES.append((fx, fy - 22))
+                else:
+                    c.stroke([(fx, fy - 12), (fx + 6, fy - 40), (fx - 4, fy - 70)], 3, (90, 86, 84))   # smoke wisp
+            x += n * 52 + int(rng.integers(60, 200))
+
 def title(im, text, cx, cy, size, sub=None):
     d = ImageDraw.Draw(im); f = ImageFont.truetype(ANTON, size)
     words = text.split(" ")
-    first, rest = words[0], " ".join(words[1:])
-    wf = d.textlength(first + " ", font=f); wr = d.textlength(rest, font=f); x = cx - (wf + wr) / 2; y = cy - size * 0.62
-    sh = Image.new("L", im.size, 0); sd = ImageDraw.Draw(sh); sd.text((x + 10, y + 14), first + " " + rest, font=f, fill=255)
+    if len(words) == 1 and text.upper().startswith("CANDLE"):
+        first, rest = text[:6], text[6:]
+    else:
+        first, rest = words[0], " ".join(words[1:])
+    sep = "" if " " not in text else " "
+    wf = d.textlength(first + sep, font=f); wr = d.textlength(rest, font=f); x = cx - (wf + wr) / 2; y = cy - size * 0.62
+    sh = Image.new("L", im.size, 0); sd = ImageDraw.Draw(sh); sd.text((x + 10, y + 14), first + sep + rest, font=f, fill=255)
     im.paste((0, 0, 0), (0, 0), sh.filter(ImageFilter.GaussianBlur(14)))
-    d.text((x, y), first, font=f, fill=(196, 28, 32), stroke_width=7, stroke_fill=(10, 8, 8))
-    d.text((x + wf, y), rest, font=f, fill=(236, 230, 214), stroke_width=7, stroke_fill=(10, 8, 8))
+    c1, c2 = ((236, 230, 214), (200, 30, 34)) if sep == "" else ((196, 28, 32), (236, 230, 214))
+    d.text((x, y), first, font=f, fill=c1, stroke_width=7, stroke_fill=(10, 8, 8))
+    d.text((x + wf, y), rest, font=f, fill=c2, stroke_width=7, stroke_fill=(10, 8, 8))
     if sub:
         fs = ImageFont.truetype(ANTON, int(size * 0.24)); ws = d.textlength(sub, font=fs)
         d.text((cx - ws / 2, cy + size * 0.58), sub, font=fs, fill=(200, 190, 170), stroke_width=3, stroke_fill=(10, 8, 8))
@@ -85,10 +124,11 @@ def grain(a, k=7):
 # ------------------------------------------------------------------ banner 2560 x 1440 (safe area 1546 x 423 in the middle)
 W, H = 2560, 1440
 c = Canvas(W, H)
-c.shape([(0, 0), (W, 0), (W, H), (0, H)], (22, 20, 24), 0, smooth=False)
-shelves(c, W, H, -60, W + 520)
-c.shape([(0, H - 120), (W, H - 120), (W, H), (0, H)], (30, 24, 22), 2, smooth=False)
-rgb = (np.array(c.im.resize((W, H), Image.LANCZOS))[..., :3].astype(np.float32) * 0.5)
+candle_wall(c, W, H)
+rgb = (np.array(c.im.resize((W, H), Image.LANCZOS))[..., :3].astype(np.float32) * 0.42)
+for f in FLAMES:
+    rgb = glow(rgb, [f], (70, 42, 16), (150, 120))
+    fx, fy = int(f[0]), int(f[1]); rgb[max(fy - 50, 0):fy + 30, max(fx - 14, 0):fx + 14] = np.maximum(rgb[max(fy - 50, 0):fy + 30, max(fx - 14, 0):fx + 14], np.array(c.im.resize((W, H)))[max(fy - 50, 0):fy + 30, max(fx - 14, 0):fx + 14, :3])
 cf = Canvas(W, H); fl, eyes = archivist(cf, 1770, 640, 1.18)
 fa = np.array(cf.im.resize((W, H), Image.LANCZOS)).astype(np.float32); fm = fa[..., 3:] / 255
 rgb = (rgb * (1 - fm) + fa[..., :3] * 0.9 * fm).astype(np.uint8)
@@ -97,12 +137,12 @@ rgb = glow(rgb, [fl], (150, 96, 40), (560, 420)); rgb = glow(rgb, [fl], (120, 90
 yy, xx = np.mgrid[0:H, 0:W]; vig = 1 - 0.55 * np.clip(((xx - W / 2) / (W * 0.62)) ** 2 + ((yy - H / 2) / (H * 0.7)) ** 2, 0, 1)
 rgb = grain((rgb * vig[..., None]).astype(np.uint8))
 im = Image.fromarray(rgb)
-title(im, NAME, 1130, 700, 190, "ANIMATED HORROR STORIES  ·  NEW SHORTS DAILY")
-im.save("/home/claude/banner.png")
+title(im, NAME, 1120, 690, 210, "ANIMATED HORROR  ·  NEW SHORT DAILY  ·  FULL STORY FRIDAYS")
+im.save(f"{OUT}/candlegrim-banner.png")
 # safe-area preview
 pv = np.array(im).copy(); x0, y0 = (W - 1546) // 2, (H - 423) // 2
 cv2.rectangle(pv, (x0, y0), (x0 + 1546, y0 + 423), (0, 255, 0), 3)
-Image.fromarray(pv).resize((1280, 720)).save("/home/claude/banner-safe-area-preview.jpg", quality=88)
+Image.fromarray(pv).resize((1280, 720)).save(f"{OUT}/banner-safe-area-preview.jpg", quality=88)
 
 # ------------------------------------------------------------------ profile picture 800 x 800 (shown as a circle)
 S = 800
@@ -114,8 +154,8 @@ rgb = (rgb.astype(np.float32) * 0.8).astype(np.uint8)
 rgb = glow(rgb, eyes, (110, 130, 120), (60, 40))
 rgb = glow(rgb, [fl], (170, 104, 40), (300, 260)); rgb = glow(rgb, [fl], (130, 96, 50), (70, 70))
 rgb = grain(rgb, 5)
-Image.fromarray(rgb).save("/home/claude/profile-picture.png")
+Image.fromarray(rgb).save(f"{OUT}/candlegrim-profile-picture.png")
 yy, xx = np.mgrid[0:S, 0:S]; circ = ((xx - S / 2) ** 2 + (yy - S / 2) ** 2) < (S / 2) ** 2
 pv = rgb.copy(); pv[~circ] = (255, 255, 255)
-Image.fromarray(np.hstack([cv2.resize(pv, (400, 400)), np.full((400, 40, 3), 255, np.uint8), np.pad(cv2.resize(pv, (88, 88)), ((156, 156), (0, 0), (0, 0)), constant_values=255)])).save("/home/claude/profile-preview.jpg")
+Image.fromarray(np.hstack([cv2.resize(pv, (400, 400)), np.full((400, 40, 3), 255, np.uint8), np.pad(cv2.resize(pv, (88, 88)), ((156, 156), (0, 0), (0, 0)), constant_values=255)])).save(f"{OUT}/profile-preview.jpg")
 print("ok")
