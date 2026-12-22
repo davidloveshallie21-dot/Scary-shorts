@@ -1,9 +1,15 @@
-# Night Shift Tales – daily Short pipeline
+# CANDLEGRIM – channel pipeline
+
+## CHANNEL NAME = CANDLEGRIM (owner, 2026-12-22) — replaces "Dread Archive" and "Night Shift Tales" EVERYWHERE
+- Title cards: `CANDLEGRIM · TALE #NNN` (long videos keep their LONG.md numbering). End cards: `CANDLEGRIM` + the subscribe line. Descriptions/hashtags: #candlegrim (never #dreadarchive). Upload kits and scheduled tasks use Candlegrim.
+- Brand idea: the hooded figure holding a candle (current avatar) is the channel's mark; a candle flickering/lighting is a fine title-card motif. Wherever older text below says DREAD ARCHIVE, read CANDLEGRIM.
+- Handle: the owner will switch to @Candlegrim when YouTube allows (after ~2026-12-26). Until then the old handle @DREAD-ARCGIVE still works.
+
 
 ## WEEKLY BATCH (owner, 2026-12-21) — REPLACES every earlier schedule, length and Short rule below
 - **SCHEDULE (owner, 2026-12-21, final):** the batch runs every MONDAY and makes 7 Shorts + 1 long video. ONE Short auto-uploads EVERY day at 6:00 PM ET (task "daily Short upload", Windsor.ai, 1 upload/day): Mon, Tue, Wed, Thu, Sat, Sun = 6 standalone Shorts, each its own complete story; FRIDAY = a teaser Short for that week's long story (best hook + a scare, 60-90 s, ending "Full story on the channel now - subscribe"). The owner uploads the long video by hand on Friday (~5 PM ET, before the teaser goes up). EVERY video asks viewers to subscribe.
 - **One run a week, everything on day 1.** Each batch = ONE 25-35 min long story (posted by the owner on FRIDAY) + 7 vertical Shorts: 6 standalone original 65-90 s stories plus Friday's teaser for the long story (see SCHEDULE). Plus all thumbnails/covers and one upload kit. The old daily Short tasks are paused; no 15-minute videos.
-- Build order: the long video first (it posts Friday night), then the 7 Shorts. Each Short follows the Short rules (LENGTH, VARIETY RULES, vertical toonkit W, H = 1080, 1920): its own premise, lead, setting, threat, palette, scare structure and scare sound, all different from each other and from the long video. Mix subgenres across the 7 (e.g. occult, cryptid, psychological, haunted object, forum-confession, folk horror, liminal place).
+- Build order: Monday's standalone Short first (it posts that evening), then the other standalone Shorts, then the long video, then its Friday teaser. Each Short follows the Short rules (LENGTH, VARIETY RULES, vertical toonkit W, H = 1080, 1920): its own premise, lead, setting, threat, palette, scare structure and scare sound, all different from each other and from the long video. Mix subgenres across the 7 (e.g. occult, cryptid, psychological, haunted object, forum-confession, folk horror, liminal place).
 - Only the daily upload task uploads (one Short per day, Windsor free plan = 1 upload/day). The batch run never uploads. The long video is never auto-uploaded.
 - **Storage:** commit ONLY the 7 Short mp4s + their covers to `videos/` (needed for the raw URL that Windsor uploads from; keep each Short under 25 MB). Never commit the long video, audio, work files, kokoro.onnx or voices.bin. GitHub Releases are refused for these sessions, so send the long video to the owner as a file (keep it under 400 MB). Delete big work files when done.
 - **Done right the first time (owner has no budget for re-renders):** follow the PRE-RENDER CHECKLIST below before the one full render. Never deliver something you haven't checked; never plan on a "v2".
