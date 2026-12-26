@@ -176,7 +176,7 @@ def louland(chars=(), state="closed", nails=False, fingers=0.0):
     def f(t):
         lay = LLAND.copy()
         WARD(state, nails=nails)(lay, t, 0)
-        if fingers > 0:
+        if callable(fingers) or fingers > 0:
             k = fingers(t) if callable(fingers) else fingers
             if k > 0:
                 c = A.Canvas(SW, SH); A.wire_hand(c, (1205, 640), -95, 0.75 * k, 0.95, 0.5); r, m = c.done(); lay[:] = K.blend(lay, r, m * min(1, k * 2))
@@ -300,7 +300,7 @@ def _rec_overlay(stamp, blink):
 def REC(h, m, s0):
     """Kasia's phone footage look: REC dot, timestamp, frame corners, cool tint, slight scanline"""
     def f(fr, t, u):
-        sec = int(s0 + t) % 60; mm = m + int(s0 + t) // 60
+        sec = int(s0 + t) % 60; mm = m
         rgb, a = _rec_overlay(f"{h:d}:{mm:02d}:{sec:02d} AM", int(t * 2) % 2 == 0)
         fr = np.clip(fr.astype(np.float32) * np.array([0.92, 1.0, 1.08]) + 6, 0, 255).astype(np.uint8)
         fr[::4] = (fr[::4] * 0.9).astype(np.uint8)
@@ -465,7 +465,7 @@ S(55, 0, ext("n", [EXT_P(BENNY_COAT, mv(820, 1350), 1220, "open", (0.6, 0), "neu
 S(55, 0.5, ext("n", [EXT_P(KASIA, 1000, 1260, "open", (0.6, -0.2), pose="phone"), EXT_P(LOU, 1250, 1240, "open", (0.6, 0), pose="carry")]), (1150, 860, 1300), (1200, 860, 1100), tint=NIGHT)
 S(56, 0, ext("n"), (1560, 820, 1200), (1560, 860, 900), tint=NIGHT)
 S(56, 0.5, ext("n"), WIDE, (1300, 700, 2000), tint=NIGHT)
-S(57, 0, truck("q", [TRK_P(BENNY_COAT, mv(1700, 1450), 1330, "open", (-0.6, 0), "neutral", "carry", walk=WALK(1.0, 0.7))], rack=0.0), (1300, 700, 1700), (1300, 680, 1500), tint=WARM)
+S(57, 0, truck("q", [TRK_P(BENNY_COAT, mv(1700, 1450), "open", (-0.6, 0), "neutral", "carry", feet=1330, walk=WALK(1.0, 0.7))], rack=0.0), (1300, 700, 1700), (1300, 680, 1500), tint=WARM)
 S(58, 0, truck("q", [TRK_P(BENNY_COAT, 1750, "open", (-0.8, -0.2), "neutral", "flash", feet=1340, sc=0.46)], rack=0.0), (1500, 640, 1500), (1300, 600, 1150), tint=COLD, fx=[FL(lambda u, t: lerp(1400, 1050, ease(u)), 500, 520, 0.4)])
 def _rack_peek(t): return 1.0 if SC_EARLY <= t < SC_EARLY + 0.32 else 0.0
 S(58, 0, truck("q", rack=_rack_peek), (1150, 560, 1000), (1170, 520, 760), tint=COLD, fx=[FL(1160, 500, 480, 0.35), SHK(14, 0.5), FLASH(0.0, 90)], at=SC_EARLY)
@@ -881,6 +881,17 @@ if __name__ == "__main__":
     elif sys.argv[1] == "times":
         print(json.dumps(dict(DUR=DUR, END0=END0, SC_EARLY=SC_EARLY, SC_FAKE=SC_FAKE, SC_OPEN=SC_OPEN, SC_SLAM=SC_SLAM, SC_ROLL=SC_ROLL, SC_BIG=SC_BIG, SC_DRIFT=SC_DRIFT, GRIM=GRIM_T, SUB1=SUB1, SUB2=SUB2, TITLE=TITLE), indent=0))
     elif sys.argv[1] == "audio": audio()
+    elif sys.argv[1] == "chunk":   # render one scene chunk in this (fresh) process
+        sc = scenes(); i = int(sys.argv[2]); a, b = sc[i]; os.makedirs("long4work", exist_ok=True)
+        K._enc_worker(render, [(i, a, b)], "long4work")
+    elif sys.argv[1] == "nscenes": print(len(scenes()))
+    elif sys.argv[1] == "mux":
+        sc = scenes()
+        with open("long4work/list.txt", "w") as lst:
+            for i in range(len(sc)): lst.write(f"file '{os.path.abspath(f'long4work/s{i}.mp4')}'\n")
+        import subprocess
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", "long4work/list.txt", "-c", "copy", "long4work/silent.mp4"], check=True)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", "long4work/silent.mp4", "-i", "long4_audio.wav", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", "out/long4_master.mp4"], check=True)
     elif sys.argv[1] == "test":
         a, b = float(sys.argv[2]), float(sys.argv[3])
         K.encode_par(render, [(a, (a + b) / 2), ((a + b) / 2, b)], "long4test", "out/test.mp4", "long4_audio.wav", jobs=2)
