@@ -27,6 +27,7 @@ Prefer things never used before; reuse only an entry that hasn't appeared in the
 | the Gift-Giver (human) | `pipeline/ep012/ep12art.py`: `gift_giver(turn, hat, hands)`, `giver_gap(k, blow)` | very tall narrow man in a long gray overcoat, scarf, dark gloves and a striped paper party hat; always out of focus, never faces the camera; stoops into a door gap with a party blower | ep012 | ep012 |
 | the Underice | `pipeline/ep013/ep13art.py`: `underice(press, tap, reach, mouth, eyes, seed, ferns)`, `ui_head`, `ui_hand`, `frost_fern`; Part 2 extras in `pipeline/ep014/ep14art.py` | drowned-white glowing figure that lives under lake ice: lantern eyes, slit nose, far-too-wide smile of translucent teeth, hair spreading as frost ferns, long jointed tapping fingers; presses up against the ice; breaks the surface once | ep013 | ep014 |
 | the Guest | long002 `long2art.guest(face)` | a tall figure of living candle wax: sliding face, flame eyes, burning wicks for hair, stained lace shawl; grows stronger as candles die | long002 | long002 |
+| the Husker | `pipeline/ep015/ep15art.py` (also `shared/entities.py`): `husker(look, cardigan, post, seed)`, `husker_face(look, bg)`, `husker_glass(k)` | scarecrow of bundled dried corn husks tied with twine, long drooping husk arms with split-husk fingers, on a gray post; head is a warty dried bottle-gourd with carved round eye holes rimmed in stuck seeds (a pinprick of light deep inside) and a split seed-toothed mouth; husk tufts for hair. Never moves on screen: each morning only the head has turned to a new window, then it steps off its stake one hole at a time; whoever turns it toward their house becomes the next one on the stake | ep015 | ep015 |
 
 ## Scare sounds
 | name | what it sounds like | first used | last used |
@@ -85,6 +86,10 @@ Prefer things never used before; reuse only an entry that hasn't appeared in the
 | `Mix.cold_wind` + `Mix.glass` (bed) | thin hissing wind with faint whistle + sparse high bowed-glass drones | ep013 | ep014 |
 | `Mix.gravel_steps` | boots on a gravel trail (crunchy bursts) | ep008 | ep008 |
 | `Mix.flutter` | soft moths batting against a lampshade (bed texture) | ep007 | ep007 |
+| husk_drag | a husk scarecrow dragged over lawn and gravel: dry rustling scrape in two pulls + crackles | ep015 | ep015 |
+| husk_burst | dry corn husks crushed in a crackle burst + hollow dried-gourd knock on a window pane (woody modes + glass ring), husks settling (scare) | ep015 | ep015 |
+| `Mix.harmonium` (bed) | old pump organ: slow reedy minor chords, uneven bellows pressure; `sag` lowers pitch and adds a wheeze | ep015 | ep015 |
+| `Mix.birds` (bed texture) | sparse dawn birdsong phrases (swept whistles) | ep015 | ep015 |
 | RETIRED: `Mix.steps`, `Mix.boom`, `Mix.sting`, `scream_burst` | the owner hears these as "the same sounds as before" — never use again | ep1 | long001 |
 
 - (long003) `mix.py` now has memory-light `wind`, `whisper_tex`, `drone` and `write` (a 25-minute mix used to be OOM-killed at ~6 GB). Run `python3 longN.py audio` alone, never alongside a sheet or render.

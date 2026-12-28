@@ -435,3 +435,244 @@ def _cello(self, a, b, freqs, g=0.2, swell=1.5):
     e = np.minimum(1, t / swell) * np.minimum(1, (t[-1] - t) / swell) * (0.85 + 0.15 * np.sin(2 * np.pi * 0.23 * t))
     x = (x * e * g / len(freqs)).astype(np.float32); self.L[i0:i1] += x * 0.95; self.R[i0:i1] += x * 1.05
 Mix.cello = _cello
+
+# ---- added for ep011 (Floor Four and a Half: the Attendant)
+def _scare_v8(kind, rng=None):
+    r = rng or np.random.default_rng(111)
+    def bp(x, lo, hi): return sosfilt(butter(2, [lo, hi], "bandpass", fs=SR, output="sos"), x)
+    def lp(x, f): return sosfilt(butter(2, f, "lowpass", fs=SR, output="sos"), x)
+    if kind == "cable_groan":   # elevator cables straining under the car: a deep bending metal moan with stick-slip creaks
+        n, k = _seg(3.8); env = np.minimum(1, k / 0.9) * np.minimum(1, (k[-1] - k) / 1.2)
+        bend = 1 + 0.06 * np.sin(np.pi * k / k[-1]) - 0.03 * (k / k[-1])
+        x = np.zeros(n)
+        for f, g in ((52, 1.0), (79.3, 0.6), (131.7, 0.45), (203.1, 0.3), (311.0, 0.18)):
+            ph = 2 * np.pi * np.cumsum(f * bend * (1 + 0.004 * np.sin(2 * np.pi * r.uniform(0.3, 0.8) * k))) / SR
+            x += g * np.sin(ph)
+        slip = 0.65 + 0.35 * np.clip(np.sin(2 * np.pi * 5.7 * k + 2 * np.sin(2 * np.pi * 0.9 * k)), 0, 1) ** 3   # stick-slip judder
+        strain = bp(r.normal(0, 1, n), 600, 1400) * 0.25 + bp(r.normal(0, 1, n), 1800, 2600) * 0.08                  # metal singing under load
+        return np.tanh(1.3 * (x * slip + strain * slip)) * env
+    if kind == "chime_wrong":   # the arrival chime: first note right, the second a quarter-tone flat, far too late and sagging
+        n, k = _seg(4.2); x = np.zeros(n)
+        def bell(f, t0, sag=0.0, g=1.0):
+            i = int(t0 * SR); kk = k[: n - i]; ff = f * (1 - sag * np.minimum(1, kk / 2.5))
+            y = sum(a * np.sin(2 * np.pi * np.cumsum(ff * p) / SR) * np.exp(-kk * d) for p, a, d in ((1, 1, 1.6), (2.76, 0.35, 3.4), (5.4, 0.15, 6.0), (0.5, 0.2, 1.0)))
+            x[i:] += g * y * np.minimum(1, kk / 0.004)
+        bell(659.3, 0.0); bell(523.3 * 2 ** (-0.5 / 12), 1.35, sag=0.035, g=0.9)
+        return x * 0.6
+    if kind == "doors_slam_echo":   # heavy steel elevator doors slamming shut, then a long cavernous echo down the shaft
+        n, k = _seg(5.5)
+        hit = r.normal(0, 1, n) * np.exp(-k * 40) * 1.4
+        thump = np.sin(2 * np.pi * (42 + 40 * np.exp(-k * 12)) * k) * np.exp(-k * 3.5) * 1.6
+        clang = sum(a * np.sin(2 * np.pi * f * k + r.uniform(0, 6)) * np.exp(-k * d) for f, a, d in ((182, 0.6, 3.0), (411, 0.45, 4.0), (733, 0.3, 5.5), (1187, 0.2, 7.0), (1730, 0.1, 9.0)))
+        dry = bp(hit, 200, 6000) + thump + clang
+        ir_n = int(3.6 * SR); kk = np.arange(ir_n) / SR
+        ir = lp(r.normal(0, 1, ir_n), 1800) * np.exp(-kk * 1.5); ir[0] = 0
+        for d_, g_ in ((0.33, 0.5), (0.78, 0.32), (1.36, 0.2), (2.1, 0.12)):   # discrete slaps off the shaft walls
+            ir[int(d_ * SR)] += g_ * 60
+        wet = oaconvolve(dry, ir)[:n]; wet = wet / (np.abs(wet).max() + 1e-9) * 0.7
+        return dry / (np.abs(dry).max() + 1e-9) + wet
+    return None
+_old_scare_sound_v7 = scare_sound
+def scare_sound(kind, rng=None):
+    v = _scare_v8(kind, rng)
+    return v if v is not None else _old_scare_sound_v7(kind, rng)
+SCARES = SCARES + ("cable_groan", "chime_wrong", "doors_slam_echo")
+
+def _lounge(self, a, b, g=0.2, warp0=0.0, warp1=0.0, seed=1):
+    """(ep011) slow elevator-lounge jazz from a small car speaker: Rhodes-style comping (Dbmaj7 Bbm7 Ebm7 Ab7), brushed swish,
+    plucked upright bass. warp 0..1 (interpolated a->b) detunes every note, adds tape wow, sags the pitch and slows the tempo."""
+    r = np.random.default_rng(seed); i0, i1 = max(0, int(a * SR)), min(self.N, int(b * SR)); n = i1 - i0; out = np.zeros(n)
+    CH = [(277.2, 349.2, 415.3, 523.3), (233.1, 277.2, 349.2, 415.3), (311.1, 370.0, 466.2, 554.4), (207.7, 261.6, 311.1, 370.0)]
+    BASS = [(69.3, 87.3, 103.8, 87.3), (58.3, 69.3, 87.3, 98.0), (77.8, 92.5, 116.5, 92.5), (51.9, 65.4, 77.8, 92.5)]
+    def note(t0, f, dur, kind, gain, w):
+        j = int((t0 - a) * SR)
+        if j >= n: return
+        m = min(int(dur * SR), n - j); kk = np.arange(m) / SR
+        tt = t0 + kk
+        wow = 1 + w * (0.012 * np.sin(2 * np.pi * 0.55 * tt) + 0.006 * np.sin(2 * np.pi * 1.7 * tt + 1))
+        f = f * 2 ** ((r.normal(0, 1) * 0.45 * w - 1.6 * w) / 12)
+        ph = 2 * np.pi * np.cumsum(f * wow) / SR
+        if kind == "ep":
+            y = (np.sin(ph) + 0.25 * np.sin(2 * ph) * np.exp(-kk * 6) + 0.12 * np.sin(7.1 * ph) * np.exp(-kk * 14)) * np.exp(-kk * 1.4) * (1 + 0.18 * np.sin(2 * np.pi * 4.2 * kk))
+        else:
+            y = (np.sin(ph) + 0.35 * np.sin(2 * ph)) * np.exp(-kk * 4.0) * np.minimum(1, kk / 0.01)
+        out[j:j + m] += y * gain * np.minimum(1, (m - np.arange(m)) / 2400)
+    t = a; bar = 0
+    while t < b:
+        w = warp0 + (warp1 - warp0) * (t - a) / max(1e-6, b - a); beat = 60 / 64 * (1 + 0.4 * w)
+        ch, bs = CH[bar % 4], BASS[bar % 4]
+        for q in range(4):
+            note(t + q * beat, bs[q], beat * 1.1, "bass", 0.55, w)
+            if q in (1, 3):   # brushes on 2 and 4
+                j = int((t + q * beat - a) * SR); m = min(int(0.35 * SR), n - j)
+                if 0 <= j < n and m > 0: kk = np.arange(m) / SR; out[j:j + m] += self.bp(self.noise(m), 2500, 8000) * np.minimum(1, kk / 0.08) * np.exp(-kk * 9) * 0.08
+        for (q, dd) in ((0.0, 1.4), (1.5, 2.3)):
+            for f in ch: note(t + q * beat + r.uniform(0, 0.02), f, beat * dd + 0.8, "ep", 0.16, w)
+        t += 4 * beat; bar += 1
+    out = self.bp(out.astype(np.float32), 180, 4200)                       # the little speaker in the ceiling
+    e = np.minimum(1, np.arange(n) / SR / 1.0) * np.minimum(1, (n - np.arange(n)) / SR / 1.0)
+    x = (out * e * g).astype(np.float32); self.L[i0:i1] += x; self.R[i0:i1] += x * 0.96
+Mix.lounge = _lounge
+
+# ---- added for ep013/ep014 (Under the Ice, Parts 1 + 2: the Underice)
+def _chirp(k, f0, f1, dur):
+    """dispersive 'pyoo' sweep (high frequencies arrive first, like a wave travelling through lake ice)"""
+    kk = np.minimum(k, dur); f = f0 * (f1 / f0) ** (kk / dur); return np.sin(2 * np.pi * np.cumsum(f) / SR)
+
+def _scare_v9(kind, rng=None, dist=0.5):
+    r = rng or np.random.default_rng(131)
+    def bp(x, lo, hi): return sosfilt(butter(2, [lo, hi], "bandpass", fs=SR, output="sos"), x)
+    def lp(x, f): return sosfilt(butter(2, f, "lowpass", fs=SR, output="sos"), x)
+    def verb(x, t60=2.0, g=0.35):
+        n = int(t60 * SR); ir = r.normal(0, 1, n) * np.exp(-np.arange(n) / SR * 6.9 / t60); ir /= np.abs(ir).sum() / 8
+        return x + g * oaconvolve(x, ir)[:len(x)]
+    if kind == "ice_sing":   # lake ice shifting: dispersive descending 'pew' chirps, a deep distant whoomp, singing tail
+        n, k = _seg(4.0); x = np.zeros(n)
+        for t0, f0, f1, d, g in ((0.0, 3800, 260, 0.32, 1.0), (0.42, 3200, 340, 0.28, 0.6), (1.15, 4400, 220, 0.4, 0.8), (1.9, 2600, 400, 0.22, 0.35)):
+            i = int(t0 * SR); kk = k[: n - i]; e = np.exp(-kk * 5.5) * np.minimum(1, kk / 0.002)
+            x[i:] += g * _chirp(kk, f0, f1, d) * e
+        x += 0.8 * np.sin(2 * np.pi * (48 + 20 * np.exp(-k * 6)) * k) * np.exp(-k * 2.6) * np.minimum(1, k / 0.05)
+        return np.tanh(1.2 * verb(x, 2.8, 0.5)) * 0.8
+    if kind == "under_knock":   # knuckles on the underside of the ice: knock . knock-knock . knock, muffled through it
+        n, k = _seg(3.2); x = np.zeros(n)
+        cut = 900 - 600 * dist
+        for j, t0 in enumerate((0.0, 0.62, 0.86, 1.52)):
+            i = max(0, int((t0 + r.uniform(-0.01, 0.01)) * SR)); kk = k[: n - i]
+            f = r.uniform(70, 90) * (1.1 if j == 2 else 1.0)
+            body = np.sin(2 * np.pi * f * kk) * np.exp(-kk * 28) + 0.6 * lp(r.normal(0, 1, len(kk)), cut) * np.exp(-kk * 60)
+            ring = 0.22 * (1 - dist) * _chirp(kk, 2400 * r.uniform(0.9, 1.1), 500, 0.12) * np.exp(-kk * 14)   # the ice answers each knock
+            x[i:] += body * r.uniform(0.85, 1.0) + ring
+        x = lp(x, 1800 - 900 * dist)
+        return verb(x, 1.6, 0.4) * (1.0 - 0.45 * dist)
+    if kind == "ice_crack_ring":   # the ice splitting in a circle: a crackle racing round, a heavy boom, the whole sheet ringing
+        n, k = _seg(5.0); x = np.zeros(n)
+        for j in range(70):   # the crack running round the ring in 0.45 s
+            t0 = 0.45 * (j / 70) ** 0.8 + r.uniform(0, 0.01); i = int(t0 * SR); kk = k[: n - i]
+            x[i:] += r.uniform(0.4, 1.0) * bp(r.normal(0, 1, len(kk)), 1500, 7000) * np.exp(-kk * 160)
+        x += 1.5 * np.sin(2 * np.pi * (36 + 50 * np.exp(-k * 9)) * k) * np.exp(-k * 2.2) * np.minimum(1, k / 0.004)
+        x += 0.7 * lp(r.normal(0, 1, n), 200) * np.exp(-k * 3)
+        for t0, f0 in ((0.05, 5200), (0.3, 4300), (0.7, 3600)):
+            i = int(t0 * SR); kk = k[: n - i]; x[i:] += 0.5 * _chirp(kk, f0, 180, 0.6) * np.exp(-kk * 3.2)
+        return np.tanh(1.4 * verb(x, 3.2, 0.55)) * 0.9
+    if kind == "ice_slap":   # (Part 2 early scare) a big flat palm slamming the underside of the ice: dull deep thud, ice ringing, slosh
+        n, k = _seg(3.6)
+        x = 1.6 * np.sin(2 * np.pi * (44 + 70 * np.exp(-k * 18)) * k) * np.exp(-k * 7) * np.minimum(1, k / 0.002)
+        x += 0.9 * lp(r.normal(0, 1, n), 500) * np.exp(-k * 30)
+        x += 0.55 * _chirp(k, 4800, 300, 0.35) * np.exp(-k * 4.5) + 0.3 * _chirp(np.maximum(0, k - 0.18), 3000, 260, 0.3) * np.exp(-np.maximum(0, k - 0.18) * 5) * (k > 0.18)
+        x += 0.25 * bp(r.normal(0, 1, n), 300, 1500) * np.exp(-((k - 0.5) / 0.25) ** 2)   # water sloshing under the sheet
+        return np.tanh(1.5 * verb(x, 2.4, 0.45)) * 0.9
+    if kind == "surface_gasp":   # (Part 2 final scare) water bursting up out of the hole, then a huge, long, wet inhale
+        n, k = _seg(3.6); x = np.zeros(n)
+        x += 1.2 * bp(r.normal(0, 1, n), 400, 5000) * np.exp(-k * 9) * np.minimum(1, k / 0.004)                   # the burst
+        x += 1.0 * np.sin(2 * np.pi * (60 + 40 * np.exp(-k * 10)) * k) * np.exp(-k * 6)
+        for j in range(60):   # droplets falling back
+            t0 = r.uniform(0.15, 1.4); i = int(t0 * SR); kk = k[: n - i]; f = r.uniform(900, 3000)
+            x[i:] += 0.12 * np.sin(2 * np.pi * f * (1 + 2 * kk) * kk) * np.exp(-kk * 60)
+        t0, d = 0.25, 1.9; e = np.clip((k - t0) / d, 0, 1); env = (e ** 0.6) * (k < t0 + d) * np.minimum(1, (t0 + d - k) / 0.04)
+        br = r.normal(0, 1, n); f1 = 600 + 900 * e
+        breath = bp(br, 300, 3500) * 0.5 + bp(br, 900, 1600) * 1.2 * e + bp(br, 2200, 3200) * 0.6
+        x += 1.3 * breath * env * (1 + 0.3 * np.sin(2 * np.pi * 7 * k))                                       # the inhale, rattling
+        return np.tanh(1.3 * verb(x, 1.8, 0.3)) * 0.9
+    return None
+
+_old_scare_sound_v9 = scare_sound
+def scare_sound(kind, rng=None, dist=0.5):
+    v = _scare_v9(kind, rng, dist)
+    return v if v is not None else _old_scare_sound_v9(kind, rng)
+SCARES = SCARES + ("ice_sing", "under_knock", "ice_crack_ring", "ice_slap", "surface_gasp")
+
+def _glass(self, a, b, g=0.15, notes=(1318.5, 1975.5, 1396.9), seed=1):
+    """(ep013) very sparse high bowed-glass drones (wet finger on a glass rim): pure partials with slow beating, a breathy
+    rim noise at the same pitch, long swells with silences between"""
+    r = np.random.default_rng(seed); i0, i1, t = _seg_t(self, a, b, 0.0); n = i1 - i0; out = np.zeros(n, np.float32)
+    span = b - a; nsw = max(1, int(span / 7)); 
+    for j in range(nsw):
+        f = notes[j % len(notes)] * r.uniform(0.995, 1.005); s0 = a + j * span / nsw + r.uniform(0, 1.5); d = r.uniform(4.5, 6.5)
+        e = np.clip((t - s0) / (d * 0.45), 0, 1) * np.clip((s0 + d - t) / (d * 0.55), 0, 1); e = (e ** 1.6).astype(np.float32)
+        tone = np.sin(2 * np.pi * f * t) + 0.6 * np.sin(2 * np.pi * f * 1.0035 * t) + 0.18 * np.sin(2 * np.pi * f * 2.0 * t)
+        rim = self.bp(self.noise(n), f * 0.97, f * 1.03) * 1.4
+        out += ((tone * 0.5 + rim) * e).astype(np.float32)
+    out *= _env_seg(t, a, b, 1.5, 2.0); self.L[i0:i1] += out * g; self.R[i0:i1] += out * g * 0.9
+Mix.glass = _glass
+
+def _cold_wind(self, a, b, g=0.25, seed=2):
+    """(ep013) thin cold wind across open ice: hissing gusts plus a faint whistling resonance that wanders in pitch"""
+    i0, i1, t = _seg_t(self, a, b, 0.0); n = i1 - i0
+    gust = 0.55 + 0.45 * np.sin(2 * np.pi * 0.13 * t + 1.3 * np.sin(2 * np.pi * 0.05 * t + seed))
+    x = self.bp(self.noise(n), 900, 4200) * gust * 0.6 + self.bp(self.noise(n), 250, 700) * 0.5
+    fw = 700 + 160 * np.sin(2 * np.pi * 0.07 * t + seed)
+    whistle = np.sin(2 * np.pi * np.cumsum(fw) / SR) * 0.05 * gust ** 3
+    x = (x + whistle) * _env_seg(t, a, b, 1.5, 1.5) * g
+    self.L[i0:i1] += x.astype(np.float32); self.R[i0:i1] += (x * 0.92).astype(np.float32)
+Mix.cold_wind = _cold_wind
+
+# ---- added for ep015 (Facing the Road: the Husker)
+def _harmonium(self, a, b, g=0.2, sag0=0.0, sag1=0.0, chords=((146.8, 174.6, 220.0), (130.8, 155.6, 196.0), (138.6, 164.8, 207.7))):
+    """(ep015) slow old pump organ / harmonium: reedy odd-heavy partials, uneven bellows pressure (breathy swells, a faint
+    wheeze), one chord every ~6 s; `sag` lowers pitch and pressure as the bellows fail (0 = healthy, 1 = sagging, wheezing)"""
+    i0, i1, t = _seg_t(self, a, b, 0.0); n = i1 - i0; out = np.zeros(n, np.float32)
+    span = max(0.1, b - a); sag = sag0 + (sag1 - sag0) * np.clip(t - a, 0, None) / span
+    nc = max(1, int(span / 6.0))
+    for j in range(nc):
+        s0 = a + j * span / nc; d = span / nc + 0.8
+        e = np.clip((t - s0) / 1.6, 0, 1) * np.clip((s0 + d - t) / 1.4, 0, 1)
+        if not e.any(): continue
+        press = (0.75 + 0.25 * np.sin(2 * np.pi * 0.31 * t + j)) * (1 - 0.35 * sag)
+        for f in chords[j % len(chords)]:
+            fr = f * (1 - 0.03 * sag) * (1 + 0.002 * np.sin(2 * np.pi * 0.9 * t + f))
+            ph = 2 * np.pi * np.cumsum(fr) / SR
+            reed = sum(np.sin(h * ph) / h ** (0.9 if h % 2 else 1.4) for h in range(1, 10))
+            out += (reed * e * press / 3).astype(np.float32)
+    out = sosfilt(butter(2, 2200, "lowpass", fs=SR, output="sos"), out).astype(np.float32)
+    wheeze = self.bp(self.noise(n), 600, 2600) * (0.08 + 0.25 * sag) * (0.5 + 0.5 * np.sin(2 * np.pi * 0.31 * t)) ** 4
+    out = (out * 0.25 + wheeze) * _env_seg(t, a, b, 2.0, 2.0) * g
+    self.L[i0:i1] += out.astype(np.float32); self.R[i0:i1] += (out * 0.94).astype(np.float32)
+Mix.harmonium = _harmonium
+
+def _birds(self, a, b, g=0.15, seed=1):
+    """(ep015) dawn garden birdsong: sparse two-to-five-note whistled phrases (frequency-swept sines), spaced irregularly"""
+    r = np.random.default_rng(seed); i0, i1, t = _seg_t(self, a, b, 0.0); n = i1 - i0; out = np.zeros(n, np.float32)
+    s = a + r.uniform(0.2, 1.0)
+    while s < b - 0.8:
+        base = r.uniform(2400, 4200); pan = r.uniform(-0.6, 0.6)
+        for k in range(r.integers(2, 6)):
+            t0 = s + k * r.uniform(0.09, 0.16); d = r.uniform(0.05, 0.11); m = (t >= t0) & (t < t0 + d); kk = t[m] - t0
+            f = base * (1 + r.uniform(-0.25, 0.3) * kk / d)
+            out[m] += (np.sin(2 * np.pi * f * kk) * np.sin(np.pi * kk / d) * r.uniform(0.5, 1.0)).astype(np.float32)
+        s += r.uniform(1.0, 2.6)
+    out *= _env_seg(t, a, b, 0.5, 1.5) * g; self.L[i0:i1] += out; self.R[i0:i1] += out * 0.85
+Mix.birds = _birds
+
+def _scare_v10(kind, rng=None):
+    r = rng or np.random.default_rng(150)
+    def bp(x, lo, hi): return sosfilt(butter(2, [lo, hi], "bandpass", fs=SR, output="sos"), x)
+    def lp(x, f): return sosfilt(butter(2, f, "lowpass", fs=SR, output="sos"), x)
+    if kind == "husk_drag":   # a husk scarecrow dragged across a lawn and gravel: dry rustling scrape in two pulls, crackles
+        n, k = _seg(2.4); x = np.zeros(n)
+        for t0, d in ((0.0, 0.9), (1.15, 1.0)):
+            e = np.clip((k - t0) / 0.12, 0, 1) * np.clip((t0 + d - k) / 0.25, 0, 1)
+            x += (bp(r.normal(0, 1, n), 1500, 7000) * 0.6 + bp(r.normal(0, 1, n), 200, 900) * 0.5) * e
+            for j in range(30):
+                i = int((t0 + r.uniform(0, d)) * SR); m = min(n - i, 600)
+                if m > 0: x[i:i + m] += r.uniform(0.3, 0.8) * bp(r.normal(0, 1, m), 2000, 8000) * np.exp(-np.arange(m) / 80)
+        return np.tanh(x) * 0.8
+    if kind == "husk_burst":   # (scare) dry corn husks crushed in a burst of crackle, a hollow gourd knocking hard on glass
+        n, k = _seg(2.6); x = np.zeros(n)
+        x += 1.1 * bp(r.normal(0, 1, n), 1200, 9000) * np.exp(-k * 5) * np.minimum(1, k / 0.003)     # husk crush
+        for j in range(120):
+            i = int(r.uniform(0, 0.7) ** 1.6 * SR); m = min(n - i, 500)
+            if m > 0: x[i:i + m] += r.uniform(0.3, 1.0) * bp(r.normal(0, 1, m), 2500, 9000) * np.exp(-np.arange(m) / 60)
+        knock = np.zeros(n)   # the gourd: hollow woody resonance (two low modes) with a glass ring on top
+        knock += np.sin(2 * np.pi * 180 * k) * np.exp(-k * 18) + 0.7 * np.sin(2 * np.pi * 410 * k) * np.exp(-k * 26)
+        knock += 0.25 * (np.sin(2 * np.pi * 2350 * k) + 0.6 * np.sin(2 * np.pi * 3720 * k)) * np.exp(-k * 7)
+        knock += 0.9 * lp(r.normal(0, 1, n), 300) * np.exp(-k * 40)
+        x += 1.4 * knock
+        tail = bp(r.normal(0, 1, n), 1500, 6000) * 0.25 * np.exp(-((k - 0.9) / 0.5) ** 2)                # husks settling
+        return np.tanh(1.4 * (x + tail)) * 0.95
+    return None
+
+_old_scare_sound_v10 = scare_sound
+def scare_sound(kind, rng=None, dist=0.5):
+    v = _scare_v10(kind, rng)
+    return v if v is not None else _old_scare_sound_v10(kind, rng, dist)
+SCARES = SCARES + ("husk_drag", "husk_burst")

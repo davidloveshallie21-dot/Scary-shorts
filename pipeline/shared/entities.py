@@ -505,3 +505,100 @@ def trail_cairn(n=6, seed=0, face=0.0, items=(), names=False):
             d.text((x + 1, yy + 3), nm, font=f, fill=(150, 150, 146), anchor="mm"); d.text((x, yy + 1), nm, font=f, fill=(34, 32, 34), anchor="mm")
         rgb = np.array(im)
     return rgb, m
+
+
+# ==== (ep015) the Husker: corn-husk scarecrow with a carved bottle-gourd head (from pipeline/ep015/ep15art.py) ====
+import toonkit as _K
+CARDI = (226, 184, 62)
+def _h_paste(dst, spr, x, y, alpha=1.0):
+    rgb, m = spr; h, w = m.shape; H_, W_ = dst.shape[:2]; x, y = int(x), int(y)
+    a0, b0, a1, b1 = max(0, x), max(0, y), min(W_, x + w), min(H_, y + h)
+    if a1 <= a0 or b1 <= b0: return dst
+    dst[b0:b1, a0:a1] = _K.blend(dst[b0:b1, a0:a1], rgb[b0 - y:b1 - y, a0 - x:a1 - x], m[b0 - y:b1 - y, a0 - x:a1 - x] * alpha); return dst
+def _h_scale(spr, sc):
+    rgb, m = spr; h, w = m.shape; nw, nh = max(2, int(w * sc)), max(2, int(h * sc)); it = cv2.INTER_AREA if sc < 1 else cv2.INTER_LINEAR
+    return cv2.resize(rgb, (nw, nh), interpolation=it), cv2.resize(m, (nw, nh), interpolation=it)
+# ---------------------------------------------------------------- the Husker
+HUSK = (214, 190, 130); HUSK_D = (168, 140, 86); HUSK_L = (236, 220, 170); TWINE = (120, 86, 52)
+GOURD = (176, 156, 84); GOURD_D = (128, 112, 58); SEED = (236, 226, 196); POST = (108, 104, 98)
+
+def _husk_bundle(c, pts_l, pts_r, n, seed, col=HUSK):
+    """a bundle of husk strips between a left edge polyline and a right edge polyline (same length)"""
+    r = np.random.default_rng(seed)
+    poly = list(pts_l) + list(reversed(pts_r)); c.shape(poly, col, 2.4)
+    for k in range(n):
+        u = (k + 0.5) / n; line = [(a[0] + (b[0] - a[0]) * u + r.uniform(-4, 4), a[1] + (b[1] - a[1]) * u) for a, b in zip(pts_l, pts_r)]
+        c.stroke(line, 1.3, HUSK_D if k % 2 else HUSK_L)
+
+def _gourd_head(c, cx, cy, s, look, mouth=1.0, fog=0.0, seed=3):
+    """bottle gourd: round bulb (the face) on a long neck going down; look=(dx,dy) slides the carved features"""
+    dx, dy = look
+    r = np.random.default_rng(seed)
+    c.shape([(cx - 70 * s, cy + 150 * s), (cx - 60 * s, cy + 260 * s), (cx + 60 * s, cy + 260 * s), (cx + 70 * s, cy + 150 * s)], GOURD_D, 2.4)   # neck
+    bulb = [(cx + math.cos(a) * (150 + 8 * math.sin(a * 5)) * s, cy + math.sin(a) * (175 + 6 * math.cos(a * 3)) * s) for a in np.linspace(0, 2 * math.pi, 40, endpoint=False)]
+    c.shape(bulb, GOURD, 2.8)
+    c.stroke([(cx + 128 * s, cy - 90 * s), (cx + 146 * s, cy), (cx + 128 * s, cy + 100 * s)], 14 * s, sh(GOURD, 0.82))   # soft shade on the right edge
+    for k in range(26):   # warts
+        a = r.uniform(0, 2 * math.pi); d = r.uniform(0.2, 0.9); x = cx + math.cos(a) * 140 * d * s; y = cy + math.sin(a) * 160 * d * s
+        rr = r.uniform(5, 11) * s; c.ell((x - rr, y - rr, x + rr, y + rr), sh(GOURD, 0.9 + r.uniform(0, 0.25)), 1.0)
+    for k in range(4): c.stroke([(cx + (-120 + k * 80) * s, cy - 165 * s + abs(k - 1.5) * 20 * s), (cx + (-110 + k * 75) * s + dx * 20 * s, cy + 150 * s)], 1.2, GOURD_D)
+    fx, fy = cx + dx * 70 * s, cy + dy * 55 * s; sq = 1 - 0.45 * abs(dx)
+    for side in (-1, 1):   # carved eyes, ringed with stuck seeds
+        ex = fx + side * 58 * s * sq; ey = fy - 30 * s; er = 30 * s
+        c.ell((ex - er * sq * 1.1, ey - er, ex + er * sq * 1.1, ey + er), (14, 10, 8), 2.0)
+        pr = 5 * s; c.ell((ex + dx * 8 * s - pr, ey - pr, ex + dx * 8 * s + pr, ey + pr), (250, 236, 200), 0)   # a pinprick of light deep in each hole
+        for j in range(9):
+            a = j / 9 * 2 * math.pi; sx = ex + math.cos(a) * er * sq * 1.25; sy = ey + math.sin(a) * er * 1.25
+            c.shape([(sx - 5 * s, sy), (sx, sy - 8 * s), (sx + 5 * s, sy), (sx, sy + 8 * s)], SEED, 1.0)
+    # split crack mouth with seed teeth
+    mw = 92 * s * sq; my = fy + 70 * s; mh = 26 * s * mouth
+    pts = [(fx - mw, my), (fx - mw * 0.5, my + mh * 0.6), (fx, my + mh), (fx + mw * 0.5, my + mh * 0.6), (fx + mw, my - 4 * s), (fx + mw * 0.4, my - mh * 0.3), (fx - mw * 0.4, my - mh * 0.3)]
+    c.shape(pts, (16, 10, 8), 2.0)
+    for j in range(8):
+        tx = fx - mw * 0.8 + j * mw * 0.23; c.shape([(tx - 7 * s, my - mh * 0.25), (tx + 7 * s, my - mh * 0.25), (tx, my + mh * 0.45)], SEED, 1.0)
+    for k in range(9):   # husk tufts on top
+        a = -math.pi / 2 + (k - 4) * 0.22; x0 = cx + math.cos(a) * 100 * s; y0 = cy - 150 * s
+        c.shape([(x0 - 10 * s, y0), (x0 + math.cos(a) * 110 * s, y0 + math.sin(a) * 120 * s - 30 * s), (x0 + 12 * s, y0)], HUSK if k % 2 else HUSK_L, 1.6)
+
+@functools.lru_cache(maxsize=24)
+def husker(look=(0.0, 0.0), cardigan=False, post=True, seed=1):
+    """full scarecrow on its post; sprite 900 x 1500; the post's foot at (450, 1480); head centre (450, 300)"""
+    c = Canvas(900, 1500)
+    if post:
+        c.shape([(436, 520), (464, 520), (468, 1480), (432, 1480)], POST, 2.2, smooth=False)
+        c.shape([(110, 620), (790, 610), (790, 640), (110, 650)], POST, 2.0, smooth=False)
+    # arms: long drooping husk bundles, then thin split fingers
+    for side in (-1, 1):
+        sx = 450 + side * 110
+        L_ = [(sx, 600), (450 + side * 260, 640), (450 + side * 330, 760), (450 + side * 345, 900)]
+        Rr = [(sx, 690), (450 + side * 220, 720), (450 + side * 285, 800), (450 + side * 300, 910)]
+        _husk_bundle(c, L_, Rr, 5, seed + side)
+        c.stroke([(450 + side * 300, 880), (450 + side * 346, 880)], 6, TWINE)
+        for j in range(4):   # fingers
+            bx = 450 + side * (302 + j * 14); c.shape([(bx - 5, 905), (bx + side * 10 + 4, 905 + 120 + j * 14), (bx + side * 6, 1050 + j * 16), (bx + 6, 905)], HUSK_L, 1.6)
+    # torso: husks bundled, tied at the waist, skirt of loose husks below
+    _husk_bundle(c, [(330, 580), (300, 760), (350, 940)], [(570, 580), (600, 760), (550, 940)], 9, seed + 5)
+    c.stroke([(345, 940), (555, 940)], 7, TWINE)
+    r = np.random.default_rng(seed)
+    for k in range(13):
+        x0 = 350 + k * 16; c.shape([(x0, 935), (x0 + r.uniform(-40, 40), 1180 + r.uniform(-40, 60)), (x0 + 18, 935)], HUSK if k % 2 else HUSK_D, 1.4)
+    if cardigan:   # June's yellow cardigan buttoned wrong over the husks, sleeves hanging
+        c.shape([(300, 580), (600, 580), (630, 960), (270, 960)], CARDI, 2.4)
+        c.shape([(440, 600), (460, 600), (470, 960), (430, 960)], sh(CARDI, 0.82), 1.4, smooth=False)
+        for j in range(5): c.ell((455, 650 + j * 60, 471, 666 + j * 60), (240, 230, 200), 1.0)
+        for side in (-1, 1): c.shape([(450 + side * 150, 590), (450 + side * 280, 640), (450 + side * 300, 820), (450 + side * 230, 830), (450 + side * 160, 700)], CARDI, 2.0)
+    c.stroke([(380, 575), (520, 575)], 8, TWINE)                    # tied at the neck
+    _gourd_head(c, 450, 300, 1.0, look, seed=seed + 2)
+    if cardigan:   # her bun's hair clip stuck in the husk tufts
+        c.shape([(510, 150), (580, 130), (586, 150), (516, 170)], (200, 60, 80), 1.4)
+    return c.done()
+
+@functools.lru_cache(maxsize=8)
+def husker_face(look=(0.0, 0.0), bg=(150, 168, 130), cardigan=False):
+    """1400 x 2400 close-up: head and shoulders against the garden (blurred)"""
+    img = np.zeros((2400, 1400, 3), np.uint8); img[:] = bg
+    img = (img.astype(np.float32) * np.linspace(1.15, 0.7, 2400)[:, None, None]).clip(0, 255).astype(np.uint8)
+    spr = _h_scale(husker(look, cardigan, True, 7), 2.6)
+    _h_paste(img, spr, 700 - 450 * 2.6, 1150 - 300 * 2.6)
+    return img
+
