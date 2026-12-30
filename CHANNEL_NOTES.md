@@ -9,6 +9,7 @@ Read this before any work on the channel. PIPELINE.md holds the build rules; thi
 
 ## Schedule (2026-12-22: owner asked to spread work out — his Claude usage also runs his trading; nothing before 4 PM ET)
 - **Daily 4:17 PM ET:** make one Short, auto-upload at 6:00 PM ET. **Saturday 4:47 PM ET:** make next Friday's long video + its teaser. Never batch a week in one day (the 5-hour usage limit was hit on 2026-12-22 doing that).
+- (2026-12-30) The daily maker task "CANDLEGRIM daily Short (make one, 4:17 PM ET)" was only created on 2026-12-30 (until then only the old Monday batch task existed, so Dec 29 had no Short). The Saturday long-video task still does not exist; the old Monday batch task is still scheduled.
 
 ### Older schedule (2026-12-21, retired)
 - **Monday** scheduled task (10:47 AM ET) makes the whole week: 6 standalone Shorts + 1 long video (25-35 min) + its teaser Short.

@@ -676,3 +676,72 @@ def scare_sound(kind, rng=None, dist=0.5):
     v = _scare_v10(kind, rng)
     return v if v is not None else _old_scare_sound_v10(kind, rng, dist)
 SCARES = SCARES + ("husk_drag", "husk_burst")
+
+# ---- added for ep016 (The Wish Tin: the Answerer)
+def _saw(self, a, b, g=0.2, notes=(293.7, 277.2, 261.6, 311.1, 246.9), seed=1, low=1.0):
+    """(ep016) a bowed musical saw: one pure wavering tone that slides slowly between notes (portamento), wide slow vibrato,
+    soft bow-noise, long gaps of near-silence between phrases; `low` scales the pitch (0.75 = the sagging reprise)"""
+    r = np.random.default_rng(seed); i0, i1, t = _seg_t(self, a, b, 0.0); n = i1 - i0
+    span = max(0.1, b - a); k = max(2, int(span / 4.5))
+    knots_t = np.linspace(a, b, k + 1); knots_f = np.array([notes[j % len(notes)] for j in range(k + 1)]) * low
+    f = np.interp(t, knots_t, knots_f)
+    f = sosfilt(butter(1, 0.6, "lowpass", fs=SR, output="sos"), f - f[0]) + f[0]      # slow glides, never steps
+    vib = 1 + 0.012 * np.sin(2 * np.pi * (4.6 + 0.8 * np.sin(2 * np.pi * 0.07 * t)) * t)
+    ph = 2 * np.pi * np.cumsum(f * vib) / SR
+    amp = np.zeros(n, np.float32)
+    for j in range(k):   # one phrase per knot: swell in, hold, fade, gap
+        s0 = knots_t[j] + r.uniform(0.0, 0.6); d = (knots_t[j + 1] - knots_t[j]) * r.uniform(0.6, 0.85)
+        amp += (np.clip((t - s0) / (d * 0.4), 0, 1) * np.clip((s0 + d - t) / (d * 0.35), 0, 1)).astype(np.float32)
+    tone = np.sin(ph) + 0.08 * np.sin(2 * ph)
+    bow = self.bp(self.noise(n), 900, 3000) * 0.05
+    out = (tone * amp + bow * amp) * _env_seg(t, a, b, 1.0, 1.5) * g
+    self.L[i0:i1] += out.astype(np.float32); self.R[i0:i1] += (out * 0.9).astype(np.float32)
+Mix.saw = _saw
+
+def _hearth_fire(self, a, b, g=0.2, seed=4):
+    """(ep016) a wood-stove fire: low breathy roar + irregular pops and crackles (never a loop)"""
+    r = np.random.default_rng(seed); i0, i1, t = _seg_t(self, a, b, 0.0); n = i1 - i0
+    x = self.lp(self.noise(n), 500) * 0.6 * (0.7 + 0.3 * np.sin(2 * np.pi * 0.4 * t + seed))
+    for j in range(int((b - a) * 9)):
+        i = int(r.uniform(0, n - 900)); m = int(r.uniform(150, 900))
+        x[i:i + m] += r.uniform(0.3, 1.3) * self.bp(self.noise(m), 1500, 7000) * np.exp(-np.arange(m) / (m / 5))
+    x = x * _env_seg(t, a, b, 0.3, 0.6) * g
+    self.L[i0:i1] += x.astype(np.float32); self.R[i0:i1] += (x * 0.9).astype(np.float32)
+Mix.hearth_fire = _hearth_fire
+
+def _scare_v11(kind, rng=None):
+    r = rng or np.random.default_rng(160)
+    def bp(x, lo, hi): return sosfilt(butter(2, [lo, hi], "bandpass", fs=SR, output="sos"), x)
+    def lp(x, f): return sosfilt(butter(2, f, "lowpass", fs=SR, output="sos"), x)
+    if kind == "latch_puff":   # (fake-out) cast-iron stove latch clanks, the heavy door swings on a dry hinge, a soft whump of cold ash
+        n, k = _seg(1.6); x = np.zeros(n)
+        clank = sum(np.sin(2 * np.pi * f * k) * np.exp(-k * d) * a for f, d, a in ((520, 14, 1.0), (1370, 20, 0.6), (2890, 30, 0.35), (3710, 40, 0.25)))
+        x += 1.1 * clank * (k < 0.6) + 0.6 * bp(r.normal(0, 1, n), 2000, 8000) * np.exp(-k * 60)
+        hinge = np.sin(2 * np.pi * np.cumsum(700 + 400 * np.sin(np.pi * np.clip((k - 0.12) / 0.35, 0, 1))) / SR) * np.clip((k - 0.12) / 0.05, 0, 1) * np.clip((0.5 - k) / 0.08, 0, 1)
+        x += 0.25 * hinge * (1 + 0.5 * bp(r.normal(0, 1, n), 600, 2000))
+        whump = lp(r.normal(0, 1, n), 260) * np.exp(-((k - 0.42) / 0.18) ** 2) * 2.2
+        x += whump + 0.35 * bp(r.normal(0, 1, n), 800, 4000) * np.exp(-((k - 0.5) / 0.25) ** 2)
+        return np.tanh(x) * 0.9
+    if kind == "paper_rustle":   # something folded small, stirring: a few dry paper crinkles in silence (tension, not a scare)
+        n, k = _seg(1.0); x = np.zeros(n)
+        for j in range(26):
+            i = int((0.1 + 0.6 * r.random() ** 1.4) * SR); m = min(n - i, int(r.uniform(200, 900)))
+            x[i:i + m] += r.uniform(0.2, 0.9) * bp(r.normal(0, 1, m), 2500, 9000) * np.exp(-np.arange(m) / (m / 4))
+        return np.tanh(x * 1.2) * 0.7
+    if kind == "ash_roar":   # (scare) a stove sucking air backwards then belching: dry paper crackle swelling into a roaring draft, a burst
+        n, k = _seg(2.8); x = np.zeros(n)                                       # of fluttering burnt paper and a low iron boom
+        roar = (lp(r.normal(0, 1, n), 700) * 1.4 + bp(r.normal(0, 1, n), 300, 2400) * 0.8)
+        x += roar * np.exp(-k * 2.2) * np.minimum(1, k / 0.01)
+        for j in range(200):
+            i = int(r.uniform(0, 1.6) ** 1.5 / 1.6 ** 0.5 * SR); m = min(n - i, int(r.uniform(150, 700)))
+            if m > 0: x[i:i + m] += r.uniform(0.3, 1.0) * bp(r.normal(0, 1, m), 2200, 9000) * np.exp(-np.arange(m) / (m / 5))
+        boom = np.sin(2 * np.pi * 52 * k * (1 - 0.15 * k)) * np.exp(-k * 3.5) * 1.6 + np.sin(2 * np.pi * 310 * k) * np.exp(-k * 9) * 0.5
+        x += boom
+        return np.tanh(1.3 * x) * 0.95
+    return None
+
+_old_scare_sound_v11 = scare_sound
+def scare_sound(kind, rng=None, dist=0.5):
+    v = _scare_v11(kind, rng)
+    return v if v is not None else _old_scare_sound_v11(kind, rng, dist)
+SCARES = SCARES + ("latch_puff", "paper_rustle", "ash_roar")

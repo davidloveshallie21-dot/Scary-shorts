@@ -602,3 +602,123 @@ def husker_face(look=(0.0, 0.0), bg=(150, 168, 130), cardigan=False):
     _h_paste(img, spr, 700 - 450 * 2.6, 1150 - 300 * 2.6)
     return img
 
+
+
+# ---- added for ep016 (The Wish Tin): the Answerer - a tall thing folded out of charred paper that answers burned wishes in ash
+# answerer(unfold, glow, seed): sprite 1000x1800, head centre (500, 380); unfold < 0.3 = folded small like a burnt paper square
+# answerer_scare(k): 1400x2400 scare frame, the head bursting out of a stove door at the camera
+import toonkit as _K
+from rt2 import Canvas, sh
+def _a_paste_sprite(dst, spr, x, y, alpha=1.0):
+    rgb, m = spr; h, w = m.shape; H_, W_ = dst.shape[:2]; x, y = int(x), int(y)
+    a0, b0, a1, b1 = max(0, x), max(0, y), min(W_, x + w), min(H_, y + h)
+    if a1 <= a0 or b1 <= b0: return dst
+    dst[b0:b1, a0:a1] = _K.blend(dst[b0:b1, a0:a1], rgb[b0 - y:b1 - y, a0 - x:a1 - x], m[b0 - y:b1 - y, a0 - x:a1 - x] * alpha)
+    return dst
+def _a_scale_spr(spr, sc):
+    rgb, m = spr; h, w = m.shape; nw, nh = max(2, int(w * sc)), max(2, int(h * sc))
+    it = cv2.INTER_AREA if sc < 1 else cv2.INTER_LINEAR
+    return cv2.resize(rgb, (nw, nh), interpolation=it), cv2.resize(m, (nw, nh), interpolation=it)
+def _a_glow_at(img, pts, r, col, k=1.0):
+    """additive ember glow around points"""
+    g = np.zeros(img.shape[:2], np.float32)
+    for (x, y) in pts: cv2.circle(g, (int(x), int(y)), int(r), 1.0, -1)
+    g = cv2.GaussianBlur(g, (0, 0), r * 0.9) * k
+    return np.clip(img.astype(np.float32) + g[..., None] * np.array(col, np.float32), 0, 255).astype(np.uint8)
+EMBER = (255, 132, 40); CHAR = (34, 30, 30); CHAR_L = (70, 62, 58)
+@functools.lru_cache(maxsize=24)
+def answerer(unfold=1.0, glow=1.0, seed=1):
+    """sprite 1000 x 1800; head centre (500, 380). unfold<0.3 = a crumpled folded square of burnt paper"""
+    r = np.random.default_rng(seed); c = Canvas(1000, 1800); u = unfold
+    embers = []
+    if u < 0.3:   # folded small: a lumpy square of charred paper with glowing edges, two holes hinting a face
+        cx, cy = 500, 1500
+        pts = [(cx - 300, cy - 120), (cx - 120, cy - 260), (cx + 200, cy - 220), (cx + 320, cy - 40), (cx + 260, cy + 260), (cx - 60, cy + 280), (cx - 320, cy + 160)]
+        c.shape(pts, (104, 94, 82), 2.4, smooth=False)
+        for k in range(9): c.stroke([(cx + r.uniform(-280, 280), cy + r.uniform(-220, 240)), (cx + r.uniform(-280, 280), cy + r.uniform(-220, 240))], 1.4, (150, 136, 112))
+        c.shape([(p[0] * 0.92 + cx * 0.08, p[1] * 0.92 + cy * 0.08) for p in pts], None, 10, smooth=False, line=CHAR + (255,))
+        for (x, y) in ((cx - 60, cy - 30), (cx + 70, cy - 40)): c.ell((x - 30, y - 20, x + 30, y + 20), (14, 10, 10), 0)
+        c.shape([(cx - 90, cy + 70), (cx + 10, cy + 60), (cx + 110, cy + 80), (cx, cy + 96)], (14, 10, 10), 2.0, smooth=False)
+        for k in range(len(pts)):   # jagged burnt edges along every side
+            p, q = pts[k], pts[(k + 1) % len(pts)]
+            zz = [(p[0] + (q[0] - p[0]) * j / 8 + r.uniform(-14, 14), p[1] + (q[1] - p[1]) * j / 8 + r.uniform(-14, 14)) for j in range(9)]
+            c.stroke(zz, 14, (30, 26, 24), smooth=False)
+        for k in range(5): c.stroke([(cx + r.uniform(-260, 0), cy + r.uniform(-200, 200)), (cx + r.uniform(0, 260), cy + r.uniform(-200, 200))], 6, (60, 52, 46))
+        rgb, m = c.done()
+        out = _a_glow_at(rgb, pts, 26, EMBER, 1.3 * glow)
+        out = _a_glow_at(out, [(cx - 60, cy - 30), (cx + 70, cy - 40)], 12, EMBER, 0.8 * glow)
+        return out, m
+    # body: overlapping charred sheets, like feathers, tapering down
+    for k in range(16):
+        y = 640 + k * 62; w = 220 - abs(k - 5) * 10
+        x = 500 + r.uniform(-30, 30)
+        pts = [(x - w, y), (x - w * 0.4, y - 40), (x + w * 0.5, y - 30), (x + w, y + 10), (x + w * 0.7, y + 150), (x - w * 0.6, y + 160)]
+        c.shape(pts, CHAR if k % 2 else CHAR_L, 2.0, smooth=False)
+        c.stroke([(x - w * 0.9, y + 150), (x + w * 0.6, y + 160)], 3, (120, 60, 30))
+        embers += [(x - w * 0.9, y + 150), (x + w * 0.65, y + 158)]
+    # arms: long rolled black paper, bent, ending in matchstick fingers
+    for side in (-1, 1):
+        sx, sy = 500 + side * 170, 640
+        el = (500 + side * (300 + 120 * u), 900 - 80 * u); wr = (500 + side * (250 + 190 * u), 1200 - 380 * u)
+        for (a, b, w) in ((( sx, sy), el, 46), (el, wr, 38)):
+            dx, dy = b[0] - a[0], b[1] - a[1]; L_ = math.hypot(dx, dy); nx, ny = -dy / L_, dx / L_
+            c.shape([(a[0] + nx * w, a[1] + ny * w), (b[0] + nx * w * 0.8, b[1] + ny * w * 0.8), (b[0] - nx * w * 0.8, b[1] - ny * w * 0.8), (a[0] - nx * w, a[1] - ny * w)], CHAR, 2.2)
+            for j in range(4):
+                q = (j + 0.5) / 4; c.stroke([(a[0] + dx * q + nx * w * 0.9, a[1] + dy * q + ny * w * 0.9), (a[0] + dx * q - nx * w * 0.7, a[1] + dy * q - ny * w * 0.7 + 14)], 1.4, CHAR_L)
+        for j in range(5):   # long matchstick fingers, glowing tips
+            ang = math.radians(-90 + side * (30 + j * 16) - (20 if u > 0.6 else 0)); L_ = 230 + 30 * (2 - abs(j - 2))
+            tip = (wr[0] + math.cos(ang) * L_ * side * 0.6 + side * 30, wr[1] + math.sin(ang) * L_)
+            c.stroke([wr, ((wr[0] + tip[0]) / 2 + side * 14, (wr[1] + tip[1]) / 2), tip], 11, (22, 20, 20))
+            c.stroke([((wr[0] + tip[0]) / 2 + side * 14, (wr[1] + tip[1]) / 2), tip], 3, (96, 84, 76))
+            embers.append(tip)
+    # neck + head: crumpled burnt page
+    c.shape([(460, 520), (540, 520), (556, 660), (444, 660)], CHAR, 2.2, smooth=False)
+    hp = [(500 + math.cos(a) * (190 + r.uniform(-22, 22)), 380 + math.sin(a) * (230 + r.uniform(-22, 22))) for a in np.linspace(0, 2 * math.pi, 22, endpoint=False)]
+    c.shape(hp, (196, 184, 160), 2.6, smooth=False)
+    for k in range(14):   # crumple creases
+        a = r.uniform(0, 2 * math.pi); b = a + r.uniform(0.6, 1.6)
+        c.stroke([(500 + math.cos(a) * r.uniform(40, 170), 380 + math.sin(a) * r.uniform(40, 200)), (500 + math.cos(b) * r.uniform(60, 180), 380 + math.sin(b) * r.uniform(60, 210))], 1.4, (140, 126, 104))
+    # charring creeping in from the edge
+    c.shape([(p[0] * 0.86 + 500 * 0.14, p[1] * 0.86 + 380 * 0.14) for p in hp], None, 26, smooth=False, line=(40, 34, 32, 255))
+    for k in range(6):   # faint ruled lines still on the page, and old ink
+        c.stroke([(380, 300 + k * 44), (620, 296 + k * 44)], 1.2, (170, 176, 190))
+    eyes = [(425, 335), (585, 318)]
+    for i, (x, y) in enumerate(eyes):
+        q = [(x + math.cos(a) * (34 + 16 * i + r.uniform(-12, 12)), y + math.sin(a) * (30 + r.uniform(-12, 12))) for a in np.linspace(0, 2 * math.pi, 11, endpoint=False)]
+        c.shape(q, (16, 10, 8), 3.0, smooth=False, line=(120, 50, 16, 255))
+    for k in range(7):   # small burn holes scattered over the page
+        x, y = 500 + r.uniform(-150, 150), 380 + r.uniform(-190, 200)
+        if min(math.hypot(x - ex, y - ey) for ex, ey in eyes) < 80 or 420 < y < 520: continue
+        rr = r.uniform(8, 18); c.ell((x - rr, y - rr, x + rr, y + rr), (20, 14, 10), 2.0, line=(150, 70, 20, 255))
+    top = [(360 + j * 34, 452 + (12 if j % 2 else -6) + r.uniform(-6, 6)) for j in range(9)]
+    bot = [(632 - j * 34, 500 + (-14 if j % 2 else 6) + r.uniform(-6, 6)) for j in range(9)]
+    mouth = top + bot
+    c.shape(mouth, (16, 10, 8), 3.0, smooth=False, line=(140, 60, 16, 255))
+    rgb, m = c.done()
+    rgb = _a_glow_at(rgb, embers, 10, EMBER, 0.9 * glow)
+    rgb = _a_glow_at(rgb, eyes, 16, EMBER, 1.6 * glow)
+    for (x, y) in eyes: cv2.circle(rgb, (x + 4, y + 2), 7, (255, 220, 160), -1)
+    rgb = _a_glow_at(rgb, [(400, 478), (470, 480), (540, 476), (600, 474)], 12, EMBER, 0.9 * glow)
+    return rgb, m
+
+@functools.lru_cache(maxsize=12)
+def answerer_scare(k=1.0):
+    """the scare: stove door frame filling the screen, the burnt-paper head bursting out of it at the camera, fingers hooked
+    round the iron frame, soot blowing out"""
+    img = np.zeros((2400, 1400, 3), np.uint8); img[:] = (14, 12, 12)
+    sc = 2.9 + 0.5 * k
+    spr = _a_scale_spr(answerer(1.0, 1.4, 5), sc)
+    _a_paste_sprite(img, spr, 700 - 500 * sc, 1150 - 380 * sc)
+    # iron door frame around everything (the opening), fingers wrapping it at the sides
+    cv2.rectangle(img, (0, 0), (1400, 2400), (46, 46, 52), 120)
+    for side, x in ((-1, 120), (1, 1280)):
+        for j in range(4):
+            y = 900 + j * 110; cv2.line(img, (x, y), (x - side * 140, y + 30), (24, 22, 22), 30); cv2.circle(img, (x - side * 140, y + 30), 16, (255, 150, 60), -1)
+    img = _a_glow_at(img, [(x, 900 + j * 110 + 30) for x in (260, 1140) for j in range(4)], 22, EMBER, 1.0)
+    r = np.random.default_rng(int(k * 10))
+    soot = np.zeros(img.shape[:2], np.float32)
+    for q in range(500): cv2.circle(soot, (int(r.uniform(0, 1400)), int(r.uniform(0, 2400))), int(r.uniform(2, 9)), 1, -1)
+    soot = cv2.GaussianBlur(soot, (0, 0), 2)[..., None] * 0.6
+    img = (img * (1 - soot) + soot * np.array([60, 56, 54])).astype(np.uint8)
+    return img
+
