@@ -324,15 +324,20 @@ def _drone_chunked(self, base=49, g=0.55, gaps=()):
         for a, b, lvl in gaps: v *= np.where((t > a) & (t < b), lvl, 1.0)
         v *= np.clip((self.dur - t)/2, 0, 1); x = (d * v * g / 1.2).astype(np.float32)
         self.L[i0:i1] += x; self.R[i0:i1] += x
+# (owner, 2026-12-30: "the background sounds were way too loud in last week's shorts") write() normalizes the whole bed to
+# BED_PEAK no matter what gains were passed, so this sets the bed level: it was 0.5 (2/3 of the narration peak), now 0.2,
+# and the bed dips further under the voice. Put scare hits AFTER write() (see ep016 audio()) so they keep their punch.
+BED_PEAK = 0.2
+DUCK = 0.6
 def _write_light(self, vo_path, out):
     N = self.N; vo = np.load(vo_path).astype(np.float32)[:N]; vo = np.pad(vo, (0, N - len(vo)))
     ir = (self.rng.normal(0, 1, int(0.9*SR))*np.exp(-np.arange(int(0.9*SR))/SR*7)).astype(np.float32); ir /= np.abs(ir).sum()/6
     vo = vo + 0.07 * oaconvolve(vo, ir)[:N].astype(np.float32)
     c = np.cumsum(np.abs(vo), dtype=np.float64); ve = np.empty(N, np.float32); h = 2400
     ve[:] = ((c[np.minimum(np.arange(N) + h, N - 1)] - c[np.maximum(np.arange(N) - h, 0)]) / 4800).astype(np.float32); del c
-    duck = 1 - 0.45 * np.clip(ve * 12, 0, 1); del ve
+    duck = 1 - DUCK * np.clip(ve * 12, 0, 1); del ve
     self.L *= duck; self.R *= duck; del duck
-    m = max(np.max(np.abs(self.L)), np.max(np.abs(self.R))); self.L /= m / 0.5; self.R /= m / 0.5; vo /= np.max(np.abs(vo)) / 0.75
+    m = max(np.max(np.abs(self.L)), np.max(np.abs(self.R))); self.L /= m / BED_PEAK; self.R /= m / BED_PEAK; vo /= np.max(np.abs(vo)) / 0.75
     k = np.tanh(1.1)
     self.L = np.tanh((self.L + vo) * 1.1) / k; self.R = np.tanh((self.R + vo) * 1.1) / k; del vo
     m = max(np.max(np.abs(self.L)), np.max(np.abs(self.R))) / 0.92
