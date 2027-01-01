@@ -841,3 +841,111 @@ def bright_man(face=0.0, reach=0.0, glow_k=1.0, rags=True, lean=0.0, seed=1):
     rgb = np.clip(rgb.astype(np.float32) * (1 - add) + add * np.array(LIGHT, np.float32), 0, 255).astype(np.uint8)
     return rgb, m2
 
+
+
+# ================================================================ (ep017 THE LAST WASH) the Mitter - a thing of hanging car-wash cloth strips
+import functools, math, numpy as np, cv2
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from rt2 import Canvas
+import toonkit as _mt_K
+F_HAND_MT = "/usr/share/fonts/truetype/google-fonts/ofl/crimsontext/CrimsonText-SemiBoldItalic.ttf"
+FELT = (78, 92, 112); FELT_D = (52, 62, 78); FELT_L = (110, 124, 142)
+FOAM = (236, 230, 236)
+def _mt_paste(dst, spr, x, y, alpha=1.0):
+    rgb, m = spr; h, w = m.shape; H_, W_ = dst.shape[:2]; x, y = int(x), int(y)
+    a0, b0, a1, b1 = max(0, x), max(0, y), min(W_, x + w), min(H_, y + h)
+    if a1 <= a0 or b1 <= b0: return dst
+    dst[b0:b1, a0:a1] = _mt_K.blend(dst[b0:b1, a0:a1], rgb[b0 - y:b1 - y, a0 - x:a1 - x], m[b0 - y:b1 - y, a0 - x:a1 - x] * alpha)
+    return dst
+def _mt_scale(spr, sc):
+    rgb, m = spr; h, w = m.shape; nw, nh = max(2, int(w * sc)), max(2, int(h * sc))
+    it = cv2.INTER_AREA if sc < 1 else cv2.INTER_LINEAR
+    return cv2.resize(rgb, (nw, nh), interpolation=it), cv2.resize(m, (nw, nh), interpolation=it)
+def foam_layer(w, h, seed, density=1.0, hole=None, text=None, text_k=1.0):
+    """white-pink foam sheet (RGB, alpha): clumped bubbles; `hole` (x, y, r) wiped clear; `text` drawn as wiped letters"""
+    r = np.random.default_rng(seed); a = np.zeros((h, w), np.float32)
+    for q in range(int(900 * density)):
+        x, y = r.uniform(0, w), r.uniform(0, h) ** 1.0; rr = r.uniform(20, 90)
+        cv2.circle(a, (int(x), int(y)), int(rr), float(r.uniform(0.5, 1.0)), -1)
+    a = cv2.GaussianBlur(a, (0, 0), 9); a = np.clip(a * 1.3, 0, 1)
+    rgb = np.zeros((h, w, 3), np.float32) + np.array(FOAM, np.float32)
+    shade_ = cv2.GaussianBlur(r.random((h // 8, w // 8)).astype(np.float32), (0, 0), 2); shade_ = cv2.resize(shade_, (w, h))[..., None]
+    rgb = rgb * (0.82 + 0.2 * shade_)
+    bub = np.zeros((h, w), np.uint8)
+    for q in range(int(500 * density)):   # bubble rims
+        x, y, rr = int(r.uniform(0, w)), int(r.uniform(0, h)), int(r.uniform(5, 22)); cv2.circle(bub, (x, y), rr, 255, 2)
+    rgb[bub > 0] *= 0.86
+    if hole is not None:
+        hx, hy, hr = hole; m = np.zeros((h, w), np.float32); cv2.circle(m, (int(hx), int(hy)), int(hr), 1, -1)
+        m = cv2.GaussianBlur(m, (0, 0), max(2, hr * 0.15)); a *= (1 - m)
+    if text is not None:
+        tx, ty, s, size = text; im = Image.new("L", (w, h), 0); d = ImageDraw.Draw(im)
+        d.text((tx, ty), s, font=ImageFont.truetype(F_HAND_MT, size), fill=255, anchor="mm", stroke_width=6, stroke_fill=255)
+        m = np.array(im.filter(ImageFilter.GaussianBlur(3))).astype(np.float32) / 255 * text_k; a *= (1 - m * 0.95)
+    return rgb.astype(np.uint8), a
+
+@functools.lru_cache(maxsize=16)
+def mitter(reach=0.0, face=1.0, seed=1):
+    """sprite 1000 x 1800, face centre (500, 470). reach 0..1 = the strip-arms lift toward the camera"""
+    r = np.random.default_rng(seed); c = Canvas(1000, 1800)
+    # the body: a hunched, rounded curtain of soaked strips hanging from a humped 'shoulder' bar
+    top = [(500 + math.cos(a) * 420, 360 + math.sin(a) * 240) for a in np.linspace(math.pi, 2 * math.pi, 14)]
+    for j in range(34):
+        q = j / 33; x = 80 + q * 840; ytop = 360 - math.sin(q * math.pi) * 250 + 40
+        L_ = r.uniform(1150, 1400) - abs(q - 0.5) * 300; w = r.uniform(34, 48); bend = r.uniform(-40, 40)
+        k = r.uniform(0.82, 1.15); col = tuple(int(v * k) for v in (FELT if j % 3 else FELT_D))
+        c.shape([(x - w / 2, ytop), (x + w / 2, ytop), (x + w / 2 + bend, ytop + L_), (x - w / 2 + bend + r.uniform(-8, 8), ytop + L_ + r.uniform(-20, 20))], col, 1.8, smooth=False)
+        c.stroke([(x, ytop + 30), (x + bend * 0.8, ytop + L_ * 0.9)], 1.0, FELT_L)
+    # arms: bundles of strips reaching forward, long flat strip-fingers
+    for side in (-1, 1):
+        sh_ = (500 + side * 360, 420); el = (500 + side * (470 - 120 * reach), 900 - 300 * reach); wr = (500 + side * (390 - 160 * reach), 1250 - 650 * reach)
+        for (a, b) in ((sh_, el), (el, wr)):
+            for j in range(5):
+                o = (j - 2) * 16
+                c.stroke([(a[0] + o, a[1]), ((a[0] + b[0]) / 2 + o + side * 10, (a[1] + b[1]) / 2), (b[0] + o * 0.8, b[1])], 14, FELT_D if j % 2 else FELT)
+        for j in range(5):
+            ang = math.radians(90 - side * (j - 2) * 14 - 180 * reach * 0.6 * 0); L_ = 300 + 40 * (2 - abs(j - 2))
+            tip = (wr[0] + side * (j - 2) * 30 + math.cos(ang) * 30, wr[1] + (L_ if reach < 0.5 else -L_ * 0.8))
+            mid = ((wr[0] + tip[0]) / 2 + side * 12, (wr[1] + tip[1]) / 2)
+            c.shape([(wr[0] - 11, wr[1]), (wr[0] + 11, wr[1]), (mid[0] + 10, mid[1]), (tip[0] + 6, tip[1]), (tip[0] - 6, tip[1]), (mid[0] - 10, mid[1])], FELT_L, 1.6)
+    # face: long pale rubbery oval set into the curtain
+    fx, fy = 500, 470
+    if face > 0:
+        fp = [(fx + math.cos(a) * 170, fy + math.sin(a) * 250) for a in np.linspace(0, 2 * math.pi, 28, endpoint=False)]
+        c.shape(fp, (212, 206, 200), 3.0)
+        c.stroke([(fx - 120, fy - 190), (fx, fy - 228), (fx + 120, fy - 190)], 1.4, (170, 164, 160))
+        for ex in (fx - 78, fx + 78):   # drain-grate eyes
+            c.ell((ex - 52, fy - 112, ex + 52, fy - 8), (26, 24, 28), 3.0)
+            c.ell((ex - 40, fy - 100, ex + 40, fy - 20), (8, 8, 10), 0)
+            c.stroke([(ex - 40, fy - 60), (ex + 40, fy - 60)], 7, (120, 126, 136), smooth=False)
+            c.stroke([(ex, fy - 100), (ex, fy - 20)], 7, (120, 126, 136), smooth=False)
+        c.stroke([(fx - 10, fy - 10), (fx - 18, fy + 50), (fx + 8, fy + 56)], 1.8, (150, 144, 140))
+        # the squeegee smile: a black rubber blade stretched cheek to cheek, with its metal channel
+        c.shape([(fx - 150, fy + 90), (fx, fy + 124), (fx + 150, fy + 90), (fx + 150, fy + 122), (fx, fy + 160), (fx - 150, fy + 122)], (14, 14, 16), 2.6)
+        c.shape([(fx - 156, fy + 80), (fx, fy + 112), (fx + 156, fy + 80), (fx + 156, fy + 92), (fx, fy + 124), (fx - 156, fy + 92)], (150, 154, 162), 2.0)
+    rgb, m = c.done()
+    # foam caught in the strips + drips
+    f_rgb, f_a = foam_layer(1000, 1800, seed + 30, 0.045); f_a *= m * 0.75
+    rgb = (rgb * (1 - f_a[..., None]) + f_rgb * f_a[..., None]).astype(np.uint8)
+    if face > 0:
+        for ex in (fx - 78, fx + 78): cv2.circle(rgb, (ex + 18, fy - 80), 8, (240, 250, 255), -1)
+        for j in range(7):
+            x = int(fx - 140 + j * 46); y = int(fy + 130 + 20 * math.sin(j)); cv2.line(rgb, (x, y), (x, y + int(r.uniform(30, 90))), (170, 200, 220), 4); cv2.circle(rgb, (x, y + 95), 6, (190, 220, 240), -1)
+    return rgb, m
+
+@functools.lru_cache(maxsize=12)
+def mitter_scare(k=1.0):
+    """the scare frame: between the two front headrests, the Mitter's face lunging at the camera, strips flying"""
+    img = np.zeros((2400, 1400, 3), np.uint8); img[:] = (30, 26, 34)
+    sc = 2.4 + 0.7 * k
+    spr = mitter(1.0, 1.0, 4); spr = _mt_scale(spr, sc)
+    _mt_paste(img, spr, 700 - 500 * sc, 1150 - 470 * sc)
+    c = Canvas(1400, 2400)   # the front headrests/seat backs in the near foreground, framing it
+    for x0, x1 in ((-120, 330), (1070, 1520)):
+        c.shape([(x0, 900), (x1, 900), (x1 + 20, 2400), (x0 - 20, 2400)], (70, 58, 64), 3.0)
+        c.shape([(x0 + 40, 560), (x1 - 40, 560), (x1 - 20, 900), (x0 + 20, 900)], (80, 66, 72), 3.0)
+    fr, m = c.done(); img = _mt_K.blend(img, fr, m)
+    r = np.random.default_rng(int(k * 10) + 3); d = np.zeros(img.shape[:2], np.float32)
+    for q in range(260): cv2.circle(d, (int(r.uniform(0, 1400)), int(r.uniform(0, 2400))), int(r.uniform(3, 12)), 1, -1)
+    d = cv2.GaussianBlur(d, (0, 0), 2)[..., None] * 0.55
+    return (img * (1 - d) + d * np.array([200, 220, 235])).astype(np.uint8)

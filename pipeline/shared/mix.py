@@ -873,3 +873,80 @@ def _zither(self, a, b, g=0.15, notes=(164.8, 196.0, 246.9, 329.6, 293.7, 220.0,
             t += rr.uniform(0.5, 1.4)
         t += rr.uniform(9, 20)
 Mix.zither = _zither
+
+# ================================================================ (ep017 THE LAST WASH) new sounds + bed
+def _scare_v13(kind, rng=None):
+    r = rng or np.random.default_rng(1701)
+    def bp(x, lo, hi): return sosfilt(butter(2, [lo, hi], "bandpass", fs=SR, output="sos"), x)
+    def lp(x, f): return sosfilt(butter(2, f, "lowpass", fs=SR, output="sos"), x)
+    def hp(x, f): return sosfilt(butter(2, f, "highpass", fs=SR, output="sos"), x)
+    if kind == "belt_halt":   # a car-wash conveyor jerking to a stop: heavy chain clank + jolt thump, then the motors winding DOWN to nothing
+        n, k = _seg(3.2); x = np.zeros(n)
+        clank = sum(np.sin(2 * np.pi * f * k) * np.exp(-k * d) * a for f, d, a in ((140, 9, 1.0), (410, 16, 0.6), (1130, 28, 0.35)))
+        x += 1.2 * clank + 0.5 * bp(r.normal(0, 1, n), 700, 3000) * np.exp(-k * 30)
+        x += lp(r.normal(0, 1, n), 120) * np.exp(-k * 12) * 3.0
+        f = 110 * np.exp(-k * 1.1) + 18; ph = 2 * np.pi * np.cumsum(f) / SR     # motor hum sagging down
+        mot = (np.sin(ph) + 0.5 * np.sin(2 * ph) + 0.3 * np.sign(np.sin(3 * ph)) * 0.3) * np.clip(1 - k / 3.0, 0, 1) ** 1.5
+        return np.tanh(x + 0.6 * mot) * 0.9
+    if kind == "glass_squeak":   # a fingertip dragged across wet glass: one rubbery stuttering squeak (pitch varies per take via rng)
+        d = r.uniform(0.35, 0.7); n, k = _seg(d); f0 = r.uniform(900, 1500)
+        f = f0 * (1 + 0.25 * np.sin(2 * np.pi * r.uniform(1.5, 3) * k)); ph = 2 * np.pi * np.cumsum(f) / SR
+        stut = 0.5 + 0.5 * np.sign(np.sin(2 * np.pi * r.uniform(28, 45) * k))
+        x = (np.sin(ph) + 0.4 * np.sin(2 * ph)) * stut * np.sin(np.pi * k / d) ** 0.5
+        return np.tanh(1.4 * (x + 0.15 * bp(r.normal(0, 1, n), 2000, 6000))) * 0.6
+    if kind == "lock_pops":   # four car door lock posts popping up one after another (front to back): plastic-metal thunk + spring tick
+        n, k = _seg(1.2); x = np.zeros(n)
+        for j, t0 in enumerate((0.0, 0.11, 0.2, 0.34)):
+            i = int(t0 * SR); m = n - i; kk = np.arange(m) / SR; g = (1.0, 0.75, 0.6, 0.45)[j]; fr_ = r.uniform(0.9, 1.15)
+            x[i:] += g * (np.sin(2 * np.pi * 220 * fr_ * kk) * np.exp(-kk * 45) + 0.7 * bp(r.normal(0, 1, m), 1500, 5000) * np.exp(-kk * 120)
+                          + 0.3 * np.sin(2 * np.pi * 3100 * fr_ * kk) * np.exp(-kk * 80))
+        return np.tanh(x * 1.2) * 0.85
+    if kind == "squeegee_shriek":   # (scare) a rubber squeegee blade dragged hard over wet glass, juddering up into a shriek, with a
+        n, k = _seg(2.4); x = np.zeros(n)   # heavy slap of soaked cloth strips and a low wet thump on the hit
+        f = 300 + 1500 * np.clip(k / 0.5, 0, 1) ** 1.6; jud = 0.5 + 0.5 * np.sign(np.sin(2 * np.pi * (18 + 40 * np.clip(k / 0.5, 0, 1)) * k))
+        ph = 2 * np.pi * np.cumsum(f) / SR
+        blade = (np.sin(ph) + 0.6 * np.sin(2.02 * ph) + 0.35 * np.sin(3.1 * ph)) * jud * np.exp(-np.clip(k - 0.55, 0, None) * 4.5)
+        x += 0.9 * blade
+        slap = np.zeros(n)
+        for j in range(12):
+            i = int(r.uniform(0.0, 0.25) * SR); m = n - i; kk = np.arange(m) / SR
+            slap[i:] += r.uniform(0.4, 1.0) * lp(r.normal(0, 1, m), 900) * np.exp(-kk * r.uniform(18, 35))
+        x += 1.4 * slap + np.sin(2 * np.pi * 48 * k) * np.exp(-k * 4) * 1.5
+        x += 0.35 * hp(r.normal(0, 1, n), 3000) * np.exp(-k * 3)   # water spray hiss
+        return np.tanh(x) * 0.95
+    return None
+_old_scare_sound_v13 = scare_sound
+def scare_sound(kind, rng=None, dist=0.5):
+    v = _scare_v13(kind, rng)
+    return v if v is not None else _old_scare_sound_v13(kind, rng, dist)
+SCARES = SCARES + ("belt_halt", "glass_squeak", "lock_pops", "squeegee_shriek")
+
+def _vibes(self, a, b, g=0.15, chords=((207.7, 246.9, 311.1), (185.0, 233.1, 277.2), (164.8, 207.7, 246.9), (155.6, 196.0, 246.9)), seed=7, low=1.0, rate=4.2):
+    """(ep017) slow vibraphone with a motor tremolo: soft mallet chords in G# minor every ~4 s, long ringing decays, the
+    tremolo rate wobbling; `low` sags the pitch (the reprise), `rate` is the tremolo speed"""
+    r = np.random.default_rng(seed); i0, i1, t = _seg_t(self, a, b, 0.0); n = i1 - i0; out = np.zeros(n, np.float32)
+    tt = a + 0.3; j = 0
+    while tt < b - 1.0:
+        for q, f in enumerate(chords[j % len(chords)]):
+            s = tt + q * r.uniform(0.02, 0.12); kk = t - s; on = kk >= 0
+            f2 = f * low * (1 + r.uniform(-0.002, 0.002))
+            tone = (np.sin(2 * np.pi * f2 * kk) + 0.25 * np.sin(2 * np.pi * 4.0 * f2 * kk) * np.exp(-np.clip(kk, 0, None) * 6)) * np.exp(-np.clip(kk, 0, None) * 0.55)
+            out += (tone * on * r.uniform(0.6, 1.0)).astype(np.float32)
+        tt += r.uniform(3.6, 5.0); j += 1
+    trem = 1 - 0.45 * (0.5 + 0.5 * np.sin(2 * np.pi * (rate + 0.4 * np.sin(2 * np.pi * 0.05 * t)) * t))
+    out = out * trem * _env_seg(t, a, b, 0.8, 1.5) * g
+    self.L[i0:i1] += out.astype(np.float32); self.R[i0:i1] += (out * 0.85).astype(np.float32)
+Mix.vibes = _vibes
+
+def _wash_spray(self, a, b, g=0.2, seed=5, dryer=False):
+    """(ep017) inside a car wash tunnel: high-pressure water jets hissing and drumming on a car roof, the low thrum of the brush
+    motors; dryer=True adds the roaring blower"""
+    r = np.random.default_rng(seed); i0, i1, t = _seg_t(self, a, b, 0.0); n = i1 - i0
+    jets = self.bp(self.noise(n), 1800, 8000) * (0.7 + 0.3 * np.sin(2 * np.pi * 0.7 * t + seed))
+    drum = self.lp(self.noise(n), 400) * (0.6 + 0.4 * np.abs(np.sin(2 * np.pi * 1.3 * t)))
+    thrum = np.sin(2 * np.pi * 58 * t) * 0.25 + np.sin(2 * np.pi * 116 * t) * 0.1
+    x = jets * 0.6 + drum * 0.8 + thrum
+    if dryer: x += self.bp(self.noise(n), 200, 1500) * 1.4
+    x = x * _env_seg(t, a, b, 0.2, 0.25) * g
+    self.L[i0:i1] += x.astype(np.float32); self.R[i0:i1] += (x * 0.95).astype(np.float32)
+Mix.wash_spray = _wash_spray
