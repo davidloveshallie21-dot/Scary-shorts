@@ -1,3 +1,4 @@
 __pycache__/
 kokoro.onnx
 voices.bin
+pipeline/*/out/
