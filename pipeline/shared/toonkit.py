@@ -132,9 +132,9 @@ def draw_subs(fr, t, subs, bottom=1046):
             rgb, m = sub_img(lines); y0 = bottom - m.shape[0]; fr[y0:bottom] = blend(fr[y0:bottom], rgb, m); return fr
     return fr
 
-GRAIN = [np.random.default_rng(i).integers(0, 12, (H, W, 1), dtype=np.uint8).repeat(3, 2) for i in range(4)]
+GRAIN = [np.random.default_rng(i).integers(0, 7, (H, W, 1), dtype=np.uint8).repeat(3, 2) for i in range(4)]   # (long004) lighter grain, changes every 3 frames (smaller file)
 def finish(fr, t, subs=None):
-    fr = cv2.subtract(cv2.add(fr, GRAIN[int(t * 30) % 4]), 6)
+    fr = cv2.subtract(cv2.add(fr, GRAIN[int(t * 10) % 4]), 3)
     if subs: fr = draw_subs(fr, t, subs)
     return fr
 
@@ -226,7 +226,7 @@ def _enc_worker(render, items, workdir):
         tmp, fin = f"{workdir}/tmp_{i}.mp4", os.path.abspath(f"{workdir}/s{i}.mp4")
         if os.path.exists(fin): print("scene", i, "cached", flush=True); continue
         p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-                              "-c:v", "libx264", "-preset", "medium", "-tune", "animation", "-crf", "18", "-maxrate", "8M", "-bufsize", "16M", "-pix_fmt", "yuv420p", "-threads", "1", tmp], stdin=subprocess.PIPE)
+                              "-c:v", "libx264", "-preset", "medium", "-tune", "animation", "-crf", "23", "-maxrate", "1900k", "-bufsize", "3800k", "-pix_fmt", "yuv420p", "-threads", "1", tmp], stdin=subprocess.PIPE)
         for n in range(round(a * FPS), round(b * FPS)): p.stdin.write(render(n / FPS).tobytes())
         p.stdin.close(); p.wait(); os.replace(tmp, fin); print("scene", i, "done", flush=True)
 
@@ -242,7 +242,7 @@ def encode_par(render, scenes, workdir, out_mp4, audio_wav, jobs=2):
     with open(f"{workdir}/list.txt", "w") as lst:
         for i, _, _ in items: lst.write(f"file '{os.path.abspath(f'{workdir}/s{i}.mp4')}'\n")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", f"{workdir}/list.txt", "-c", "copy", f"{workdir}/silent.mp4"], check=True)
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", f"{workdir}/silent.mp4", "-i", audio_wav, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", f"{workdir}/silent.mp4", "-i", audio_wav, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k",
                     "-shortest", "-movflags", "+faststart", f"{workdir}/final.mp4"], check=True)
     os.replace(f"{workdir}/final.mp4", out_mp4)
 

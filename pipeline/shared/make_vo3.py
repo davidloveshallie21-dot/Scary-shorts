@@ -18,6 +18,11 @@ VOICES = {  # kokoro voice, speed, ffmpeg chain (before tempo fit)
     "man": ("am_fenrir", 0.95, "asetrate=24000*0.86,aresample=24000," + PHONE),
     "manclose": ("am_fenrir", 0.92, "asetrate=24000*0.85,aresample=24000,highpass=f=100,"),
     "ghost": ("af_bella", 0.9, "asetrate=24000*0.9,aresample=24000,highpass=f=150,"),
+    # long004 (The Last Load)
+    "lou": ("af_sarah", 0.97, "asetrate=24000*0.95,aresample=24000,"),
+    "benny": ("am_liam", 1.02, ""),
+    "wendell": ("am_onyx", 0.9, "asetrate=24000*0.95,aresample=24000,"),
+    "kasia": ("af_nova", 1.0, ""),
 }
 def ff(inp, out, chain):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", inp, "-af", chain.rstrip(",") or "anull", "-ac", "1", "-ar", str(SR), out], check=True)
@@ -31,7 +36,8 @@ def trim(a):
 LINES = json.load(open(sys.argv[1])); OUT = sys.argv[2]; os.makedirs(OUT, exist_ok=True)
 MATCH = json.load(open(sys.argv[3]))["lines"] if len(sys.argv) > 3 else None
 t = 0.6; out = []; chunks = []
-for i, (say, cap, pause, voice) in enumerate(LINES):
+for i, ln in enumerate(LINES):
+    say, cap, pause, voice = ln[:4]
     kv, spd, chain = VOICES[voice]
     a, sr = K.create(spoken(say), voice=kv, speed=spd, lang="en-us")
     sf.write(f"{OUT}/raw{i}.wav", a, sr); ff(f"{OUT}/raw{i}.wav", f"{OUT}/fx{i}.wav", chain)

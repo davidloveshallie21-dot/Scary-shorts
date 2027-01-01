@@ -750,3 +750,126 @@ def scare_sound(kind, rng=None, dist=0.5):
     v = _scare_v11(kind, rng)
     return v if v is not None else _old_scare_sound_v11(kind, rng, dist)
 SCARES = SCARES + ("latch_puff", "paper_rustle", "ash_roar")
+
+# ================================================================ (long005 STAY OUT OF THE LIGHT) new sounds + bed
+def _scare_v12(kind, rng=None):
+    r = rng or np.random.default_rng(1205)
+    def bp(x, lo, hi): return sosfilt(butter(2, [lo, hi], "bandpass", fs=SR, output="sos"), x)
+    def lp(x, f): return sosfilt(butter(2, f, "lowpass", fs=SR, output="sos"), x)
+    def hp(x, f): return sosfilt(butter(2, f, "highpass", fs=SR, output="sos"), x)
+    if kind == "prism_shriek":   # (scare) a wet finger on a huge glass rim: a glass-harmonica tone that bends UP into a shriek, beating partials,
+        n, k = _seg(2.2)          # then a hard glass 'tink' crack as it cuts off (the face inside the lens)
+        f = 880 * (1 + 0.9 * np.clip(k / 0.5, 0, 1) ** 2)
+        ph = 2 * np.pi * np.cumsum(f) / SR
+        tone = np.sin(ph) + 0.6 * np.sin(ph * 2.01) + 0.35 * np.sin(ph * 3.03) + 0.3 * np.sin(ph * 1.5 + 0.5 * np.sin(2 * np.pi * 7 * k))
+        tone *= np.clip(k / 0.04, 0, 1) * np.exp(-np.clip(k - 0.6, 0, None) * 5)
+        crack = np.zeros(n); i = int(0.55 * SR); m = n - i; kk = np.arange(m) / SR
+        crack[i:] = sum(np.sin(2 * np.pi * fr_ * kk) * np.exp(-kk * d) for fr_, d in ((4200, 18), (6100, 26), (2700, 12))) + hp(r.normal(0, 1, m), 5000) * np.exp(-kk * 40)
+        return np.tanh(0.8 * tone + 0.9 * crack) * 0.9
+    if kind == "lens_grind":     # the old lens clockwork starting up after 40 years: heavy brass ratchet clunks speeding up, a deep grinding rumble,
+        n, k = _seg(4.5); x = np.zeros(n)   # glass ringing faintly as it turns
+        tt = 0.0; j = 0
+        while tt < 4.2:
+            i = int(tt * SR); m = min(n - i, int(0.25 * SR)); kk = np.arange(m) / SR
+            x[i:i + m] += (np.sin(2 * np.pi * (180 + r.uniform(-30, 30)) * kk) * np.exp(-kk * 30) + 0.6 * bp(r.normal(0, 1, m), 800, 3000) * np.exp(-kk * 60)) * (0.6 + 0.4 * r.random())
+            tt += max(0.12, 0.7 - j * 0.07); j += 1
+        x += lp(r.normal(0, 1, n), 120) * 1.8 * np.clip(k / 1.5, 0, 1)
+        ring = sum(np.sin(2 * np.pi * f_ * k + r.uniform(0, 6)) for f_ in (1318, 1661, 1975)) * 0.05 * np.clip((k - 1.5) / 2, 0, 1)
+        return np.tanh(x + ring) * 0.85
+    if kind == "shadow_sear":    # (scare) someone kept by the beam: a rising airy suck, a white-hot SEAR (bright filtered noise + high sine), then
+        n, k = _seg(2.0)          # a hard cut to silence with a tiny sizzle tail (like a flashbulb)
+        suck = bp(r.normal(0, 1, n), 400, 3000) * np.clip(k / 0.35, 0, 1) ** 2 * (k < 0.35)
+        sear = (hp(r.normal(0, 1, n), 3000) * 1.2 + np.sin(2 * np.pi * 5200 * k) * 0.4 + lp(r.normal(0, 1, n), 200) * 1.5) * ((k >= 0.35) & (k < 0.62))
+        sizzle = hp(r.normal(0, 1, n), 6000) * 0.25 * np.exp(-np.clip(k - 0.62, 0, None) * 4) * (k >= 0.62) * (r.random(n) < 0.08)
+        return np.tanh(1.2 * (suck + sear + sizzle)) * 0.95
+    if kind == "grid_surge":     # every light on the island coming on: a chain of relay clunks running away into the distance, then a rising
+        n, k = _seg(3.2); x = np.zeros(n)   # mains hum (60 Hz + harmonics) and buzzing lamps
+        for j in range(14):
+            t0 = j * 0.16; i = int(t0 * SR); m = min(n - i, int(0.2 * SR)); kk = np.arange(m) / SR; g = 1.0 / (1 + j * 0.25)
+            x[i:i + m] += g * (np.sin(2 * np.pi * (110 + j * 7) * kk) * np.exp(-kk * 35) + 0.7 * bp(r.normal(0, 1, m), 900, 4000) * np.exp(-kk * 80))
+        hum = sum(np.sin(2 * np.pi * 60 * h * k) / h for h in (1, 2, 3, 5, 7)) * 0.35 * np.clip((k - 0.4) / 1.2, 0, 1)
+        buzz = bp(r.normal(0, 1, n), 2000, 5000) * 0.12 * (0.6 + 0.4 * np.sign(np.sin(2 * np.pi * 120 * k))) * np.clip((k - 0.6) / 1.0, 0, 1)
+        return np.tanh(x + hum + buzz) * 0.85
+    if kind == "lens_burst":     # (BIG scare) the face breaking out through the lens: a cascade of thick glass shattering, a deep bell-like ring of
+        n, k = _seg(3.0); x = np.zeros(n)   # heavy glass, a white-hot sear under it
+        for j in range(160):
+            i = int(r.uniform(0, 1.2) ** 1.6 / 1.2 ** 0.6 * SR); m = min(n - i, int(r.uniform(400, 2500))); kk = np.arange(m) / SR
+            if m > 0: x[i:i + m] += r.uniform(0.2, 1.0) * np.sin(2 * np.pi * r.uniform(2500, 9000) * kk) * np.exp(-kk * r.uniform(20, 60))
+        x += hp(r.normal(0, 1, n), 2500) * np.exp(-k * 6) * 1.2
+        ring = sum(a * np.sin(2 * np.pi * f_ * k) * np.exp(-k * d) for f_, d, a in ((196, 0.9, 1.0), (311, 1.2, 0.6), (523, 1.6, 0.4), (740, 2.0, 0.3)))
+        thump = lp(r.normal(0, 1, n), 150) * np.exp(-k * 8) * 2.0
+        return np.tanh(0.9 * x + ring + thump) * 0.95
+    if kind == "lamp_click":     # (quiet final sting) a desk-lamp switch clicking on by itself, a filament tick, a faint rising buzz
+        n, k = _seg(1.6)
+        click = (np.sin(2 * np.pi * 2400 * k) * np.exp(-k * 160) + hp(r.normal(0, 1, n), 3000) * np.exp(-k * 300)) * 1.0
+        tick = np.zeros(n); i = int(0.18 * SR); tick[i:i + 300] = hp(r.normal(0, 1, 300), 5000) * 0.3
+        buzz = np.sin(2 * np.pi * 120 * k) * 0.06 * np.clip((k - 0.2) / 0.8, 0, 1)
+        return np.tanh(click + tick + buzz) * 0.8
+    if kind == "truck_arrive":   # (fake-out) a pickup coming up the point road: engine rising, tires crunching gravel, braking stop
+        n, k = _seg(3.0)
+        f = 38 + 14 * np.clip(k / 1.6, 0, 1) - 10 * np.clip((k - 2.0) / 0.8, 0, 1)
+        eng = sum(np.sin(2 * np.pi * np.cumsum(f * h) / SR) / h for h in (1, 2, 3, 4)) * (0.5 + 0.5 * lp(r.normal(0, 1, n), 20) * 3)
+        gravel = bp(r.normal(0, 1, n), 1500, 6000) * (r.random(n) < 0.3) * 0.6
+        env = np.clip(k / 1.8, 0.05, 1) * np.clip((3.0 - k) / 0.6, 0, 1)
+        return np.tanh(1.2 * (eng * 0.6 + gravel) * env) * 0.8
+    if kind == "beam_pass":      # texture: the beam passing - a low airy hum that swells and fades (no hit)
+        n, k = _seg(2.6)
+        x = bp(r.normal(0, 1, n), 200, 1200) * 0.5 + sum(np.sin(2 * np.pi * f_ * k) for f_ in (82.4, 123.5, 164.8)) * 0.25
+        return x * np.sin(np.pi * k / 2.6) ** 2 * 0.6
+    if kind == "canvas_slide":   # a heavy canvas curtain hauled along a brass rail: fabric hiss + brass rings rattling + a soft stop
+        n, k = _seg(1.2)
+        hiss = bp(r.normal(0, 1, n), 700, 4000) * np.sin(np.pi * np.clip(k / 0.9, 0, 1)) * 0.8
+        rings = np.zeros(n)
+        for j in range(int(r.integers(5, 9))):
+            i = int(r.uniform(0.05, 0.85) * SR); m = min(n - i, 4000); kk = np.arange(m) / SR
+            rings[i:i + m] += np.sin(2 * np.pi * r.uniform(1800, 3200) * kk) * np.exp(-kk * 50) * 0.4
+        stop = lp(r.normal(0, 1, n), 300) * np.exp(-np.clip(k - 0.9, 0, None) * 30) * (k >= 0.9)
+        return np.tanh(hiss + rings + stop) * 0.75
+    if kind == "harbor_bell":    # one distant stroke of the harbor bell (vary with rng); bed5 rings several then cuts one off mid-ring
+        n, k = _seg(2.5)
+        x = sum(a * np.sin(2 * np.pi * f_ * k + r.uniform(0, 6)) * np.exp(-k * d) for f_, d, a in ((440, 1.2, 1.0), (523, 1.6, 0.5), (1120, 2.4, 0.4), (1490, 3.0, 0.3)))
+        return lp(x * (1 + 0.02 * r.normal()), 2500) * 0.6
+    if kind == "bolt_slide":     # an old iron bolt shot across a wooden hatch from above: scrape + clunk
+        n, k = _seg(0.8)
+        scrape = bp(r.normal(0, 1, n), 1000, 5000) * (k < 0.45) * 0.6
+        clunk = (np.sin(2 * np.pi * 240 * k) * np.exp(-np.clip(k - 0.45, 0, None) * 30) + lp(r.normal(0, 1, n), 400) * np.exp(-np.clip(k - 0.45, 0, None) * 40)) * (k >= 0.45)
+        return np.tanh(scrape + clunk) * 0.8
+    if kind == "tape_click":     # a cassette deck PLAY key clunk + the tape hiss starting
+        n, k = _seg(1.0)
+        return np.tanh(np.sin(2 * np.pi * 900 * k) * np.exp(-k * 90) + lp(r.normal(0, 1, n), 700) * np.exp(-k * 60) + hp(r.normal(0, 1, n), 3000) * 0.05 * (k > 0.08)) * 0.7
+    return None
+
+_old_scare_sound_v12 = scare_sound
+def scare_sound(kind, rng=None, dist=0.5):
+    v = _scare_v12(kind, rng)
+    return v if v is not None else _old_scare_sound_v12(kind, rng, dist)
+SCARES = SCARES + ("prism_shriek", "lens_grind", "shadow_sear", "grid_surge", "lens_burst", "lamp_click", "truck_arrive", "canvas_slide", "bolt_slide")
+
+def _surf(self, a, b, g=0.25, seed=12):
+    """(long005 bed) slow sea surf against rocks: long low swells (8-13 s), foam hiss on each break; chunked, memory-light"""
+    rr = np.random.default_rng(seed); t = a
+    while t < b:
+        per = rr.uniform(8, 13); dur = min(per + 2, b - t + 2); n = int(dur * SR); k = (np.arange(n) / SR).astype(np.float32)
+        env = (np.sin(np.pi * np.clip(k / (per * 0.9), 0, 1)) ** 2).astype(np.float32)
+        x = (sosfilt(butter(2, 300, "lowpass", fs=SR, output="sos"), rr.standard_normal(n)).astype(np.float32) * 1.6
+             + sosfilt(butter(2, [1500, 7000], "bandpass", fs=SR, output="sos"), rr.standard_normal(n)).astype(np.float32) * np.clip((k - per * 0.4) / 1.0, 0, 1) * np.exp(-np.clip(k - per * 0.5, 0, None) * 0.8))
+        i = int(t * SR); m = min(n, self.N - i)
+        if m > 0: pan = rr.uniform(-0.3, 0.3); self.L[i:i + m] += g * (x * env)[:m] * (1 - pan); self.R[i:i + m] += g * (x * env)[:m] * (1 + pan)
+        t += per
+Mix.surf = _surf
+
+def _zither(self, a, b, g=0.15, notes=(164.8, 196.0, 246.9, 329.6, 293.7, 220.0, 185.0), seed=3, low=1.0):
+    """(long005 bed) sparse plucked zither in E minor (Karplus-Strong strings, long ringing decay), 3-6 notes then long silence"""
+    rr = np.random.default_rng(seed); t = a + rr.uniform(0.5, 3)
+    while t < b - 3:
+        for j in range(int(rr.integers(3, 7))):
+            f = notes[int(rr.integers(len(notes)))] * low; dur = 3.5; n = int(dur * SR); P = int(SR / f)
+            buf = rr.uniform(-1, 1, P).astype(np.float32); out = np.zeros(n, np.float32)
+            for s in range(0, n, P):
+                m = min(P, n - s); out[s:s + m] = buf[:m]; buf = (0.5 * (buf + np.roll(buf, -1)) * 0.996).astype(np.float32)
+            out = sosfilt(butter(2, 3000, "lowpass", fs=SR, output="sos"), out).astype(np.float32)
+            i = int(t * SR); m = min(n, self.N - i)
+            if m > 0: pan = rr.uniform(-0.4, 0.4); self.L[i:i + m] += g * out[:m] * (1 - pan); self.R[i:i + m] += g * out[:m] * (1 + pan)
+            t += rr.uniform(0.5, 1.4)
+        t += rr.uniform(9, 20)
+Mix.zither = _zither

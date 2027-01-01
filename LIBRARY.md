@@ -29,13 +29,14 @@ Prefer things never used before; reuse only an entry that hasn't appeared in the
 | the Guest | long002 `long2art.guest(face)` | a tall figure of living candle wax: sliding face, flame eyes, burning wicks for hair, stained lace shawl; grows stronger as candles die | long002 | long002 |
 | the Husker | `pipeline/ep015/ep15art.py` (also `shared/entities.py`): `husker(look, cardigan, post, seed)`, `husker_face(look, bg)`, `husker_glass(k)` | scarecrow of bundled dried corn husks tied with twine, long drooping husk arms with split-husk fingers, on a gray post; head is a warty dried bottle-gourd with carved round eye holes rimmed in stuck seeds (a pinprick of light deep inside) and a split seed-toothed mouth; husk tufts for hair. Never moves on screen: each morning only the head has turned to a new window, then it steps off its stake one hole at a time; whoever turns it toward their house becomes the next one on the stake | ep015 | ep015 |
 | the Answerer | `pipeline/ep016/ep16art.py` (also `shared/entities.py`): `answerer(unfold, glow, seed)`, `answerer_scare(k)` | tall thin thing folded out of charred paper: overlapping burnt sheets for a body with ember-glowing edges, long rolled black-paper arms ending in five matchstick fingers with glowing tips; head is a crumpled burnt page (faint ruled lines) with ragged burned-through eye holes glowing inside, scattered small burn holes and a torn jagged ember mouth. Folded small it looks like a burnt paper square on cold ash; it answers every wish it is fed in ash on the back and never burns them | ep016 | ep016 |
+| the Bright Man | `pipeline/long005/long5art.py` (also `shared/entities.py`): `bright_man(face, reach, glow_k, rags)`, `bright_face_close(face, glow_k, bg, fingers)`, `lens_face`, `prism_hand`, `glass_finger` | very tall figure built of thick lighthouse-lens glass rings (spine, ribcage, long ringed legs on brass points) with brass bands and light burning inside; long brass-rod arms with glass-ring elbows and prism-splinter fingers (rainbow edges); a round faceted lens head with ONE white burning point that cracks into a jagged radial grin; the shredded yellow oilskin of the keeper it took. Lives in the light: walks the lighthouse beam and steps out of ANY lit light; whatever the light touches it keeps, leaving a burned shadow | long005 | long005 |
 
 ## Scare sounds
 | name | what it sounds like | first used | last used |
 |------|---------------------|------------|-----------|
 | old sting (`Mix.sting` + `scream_burst`) | dissonant high cluster + noise screech — OVERUSED, retire it | ep1 | teaser |
 | violin_stab | sharp bowed string cluster | long003 | long003 |
-| reverse_swell | reversed rush that cuts off on the hit | long003 | long003 |
+| reverse_swell | reversed rush that cuts off on the hit | long003 | long005 |
 | sub_drop | deep falling boom | ep007 | long003 |
 | metal_scrape | resonant scraping metal | long003 | ep008 |
 | choir | dissonant "ah" choir swell | long003 | long003 |
@@ -96,6 +97,17 @@ Prefer things never used before; reuse only an entry that hasn't appeared in the
 | ash_roar | stove draft roaring out in a burst + 200 fluttering burnt-paper crackles + low iron boom (scare) | ep016 | ep016 |
 | `Mix.saw` (bed) | bowed musical saw: one pure wavering tone sliding between notes, wide slow vibrato, bow noise, long near-silent gaps; `low` sags the pitch | ep016 | ep016 |
 | `Mix.hearth_fire` | wood-stove fire: low breathy roar + irregular pops (never looped) | ep016 | ep016 |
+| prism_shriek | wet-finger glass-harmonica tone bending up into a shriek, then a hard glass crack (the Bright Man's face in the lens) | long005 | long005 |
+| lens_grind | old lighthouse clockwork starting: brass ratchet clunks speeding up, deep grinding rumble, faint glass ring | long005 | long005 |
+| shadow_sear | airy suck, white-hot sear, hard cut to silence with a sizzle (someone kept by the light) | long005 | long005 |
+| grid_surge | chain of relay clunks running into the distance, rising mains hum + buzzing lamps (every light coming on) | long005 | long005 |
+| lens_burst | thick glass shattering cascade + deep heavy-glass ring + thump (BIG scare) | long005 | long005 |
+| lamp_click | desk-lamp switch clicking on by itself, filament tick, faint buzz (quiet sting) | long005 | long005 |
+| truck_arrive | pickup engine rising, tyres on gravel, braking stop (fake-out) | long005 | long005 |
+| canvas_slide | heavy canvas curtain hauled along a brass rail: fabric hiss + ring rattle + soft stop | long005 | long005 |
+| bolt_slide | old iron bolt shot across a wooden hatch: scrape + clunk | long005 | long005 |
+| harbor_bell / beam_pass / tape_click (textures) | one distant bell stroke; a low airy hum as the beam passes; cassette PLAY clunk + hiss | long005 | long005 |
+| `Mix.surf` + `Mix.zither` (bed) | slow sea surf against rocks (8-13 s swells, foam hiss) + sparse plucked Karplus-Strong zither in E minor, long silences; low E drone | long005 | long005 |
 | RETIRED: `Mix.steps`, `Mix.boom`, `Mix.sting`, `scream_burst` | the owner hears these as "the same sounds as before" — never use again | ep1 | long001 |
 
 - (long003) `mix.py` now has memory-light `wind`, `whisper_tex`, `drone` and `write` (a 25-minute mix used to be OOM-killed at ~6 GB). Run `python3 longN.py audio` alone, never alongside a sheet or render.

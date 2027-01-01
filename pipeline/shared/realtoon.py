@@ -38,6 +38,8 @@ class Look:
     glasses: bool = False
     beard: tuple = None             # (ep009) trimmed full beard colour
     temples: tuple = None           # (ep009) gray at the temples colour
+    vest: tuple = None              # (long004) hi-vis safety vest colour (silver reflective stripes), worn open over the top
+    polo: bool = False              # (long004) polo collar + 3-button placket on a tshirt top
 
 class RT(Toon):
     """Toon + a soft hand-painted shadow layer (blurred, multiplied in at done())"""
@@ -155,6 +157,23 @@ def person(st: Look, pose="idle", eyes="open", mouth="closed", look=(0.0, 0.0), 
         if st.top_style == "coat":
             for k in range(3): t.ell((X(-10), Y(520 + k * 140), X(10), Y(538 + k * 140)), (40, 32, 26), 1, INK)
         t.smooth = True
+    if st.polo:   # (long004) polo collar flaps + placket
+        t.poly(P([(-6, 214), (6, 214), (8, 330), (-8, 330)]), _sk(TOPC, 0.9), 1, INK)
+        for k_ in range(3): t.ell((X(-5), Y(240 + k_ * 30), X(5), Y(250 + k_ * 30)), (230, 228, 220), 1, INK)
+        for s_ in (-1, 1): t.poly(P([(s_ * 4, 204), (s_ * 70, 190), (s_ * 96, 214), (s_ * 60, 262), (s_ * 10, 236)]), _sk(TOPC, 1.08), FINE, INK)
+    if st.vest:   # (long004) open hi-vis vest: two front panels, shoulder straps, silver reflective bands with a lit edge
+        vc = st.vest; vd = _sk(vc, 0.78); sv = (214, 216, 220); sl = (250, 250, 246)
+        for s_ in (-1, 1):
+            pan = P([(s_ * 70, 214), (s_ * (sw - 40), 236), (s_ * (sw - 8), 282), (s_ * (B["chest"] - 4), 420), (s_ * (B["waist"] + 2), 680), (s_ * (B["hip"] - 2), 860), (s_ * (B["hip"] - 6), 930),
+                     (s_ * 96, 940), (s_ * 84, 600), (s_ * 74, 360)])
+            t.poly(pan, vc, FINE, INK)
+            for (ya, yb) in ((560, 600), (690, 730)):
+                wa = B["waist"] if ya > 600 else (B["chest"] + B["waist"]) / 2
+                t.poly(P([(s_ * 88, ya), (s_ * (wa + 2), ya + 4), (s_ * (wa + 4), yb + 4), (s_ * 90, yb)]), sv, 1, INK)
+                t.line(P([(s_ * 90, ya + 6), (s_ * (wa - 2), ya + 10)]), sl, 2)
+            t.poly(P([(s_ * 84, 230), (s_ * 128, 228), (s_ * 116, 520), (s_ * 90, 520)]), sv, 1, INK)        # vertical band over the shoulder
+            t.line(P([(s_ * 112, 238), (s_ * 104, 512)]), sl, 2)
+            t.shadow(P([(s_ * 96, 940), (s_ * 84, 600), (s_ * 74, 360), (s_ * 90, 360), (s_ * 100, 600), (s_ * 112, 940)]), 120)
     t.line(P([(-60, 760), (10, 800)]), INK, 1); t.line(P([(40, 860), (110, 840)]), INK, 1)  # body folds
     if st.build == "heavy":
         t.line(P([(-B["waist"] + 20, 700), (0, 760), (B["waist"] - 20, 700)]), INK, 1); t.shadow(P([(-B["waist"] + 30, 740), (0, 800), (B["waist"] - 30, 740), (0, 830)]), 110)
@@ -355,6 +374,40 @@ def person(st: Look, pose="idle", eyes="open", mouth="closed", look=(0.0, 0.0), 
             strands((0, -206), [(-100, -60), (-60, -92), (0, -94), (60, -92), (100, -60)])
             if st.temples:   # (ep009) gray at the temples
                 for s_ in (-1, 1): t.poly(P([(s_ * 108, -30), (s_ * 106, -78), (s_ * 92, -86), (s_ * 116, -110), (s_ * 122, -60), (s_ * 118, -20)]), st.temples, 1, INK)
+    elif st.hair_style in ("buzz", "undercut"):   # (long004) close-cropped scalp (skin + hair mix, stipple); undercut adds a combed top
+        bz = tuple(int(a * 0.62 + b * 0.38) for a, b in zip(hc, sk)); bzd = _sk(bz, 0.8)
+        outer = [(-120, -40), (-126, -126), (-90, -186), (0, -206), (90, -186), (126, -126), (120, -40)]
+        inner = [(112, -44), (112, -84), (80, -100), (40, -104), (0, -108), (-40, -104), (-80, -100), (-112, -84), (-112, -44)]
+        t.poly(P(outer + inner), bz, 0); HAIR_POLY.append(outer + inner); t.line(P(outer), INK, LINE); t.line(P(inner + [outer[0]]), _sk(bz, 0.7), 1); t.line(P([outer[-1], inner[0]]), INK, LINE)
+        rr = np.random.default_rng(7)
+        for _ in range(140):
+            a_ = rr.uniform(0.1, 0.9) * math.pi; r_ = rr.uniform(0.55, 0.98)
+            x_, y_ = -math.cos(a_) * 116 * r_, -100 - math.sin(a_) * 100 * r_
+            t.ell((X(x_ - 1.6), Y(y_ - 1.6), X(x_ + 1.6), Y(y_ + 1.6)), bzd, 0)
+        t.line(P([(-80, -170), (-20, -194), (40, -192)]), tuple(min(255, int(v * 1.25)) for v in bz), 3)
+        if st.hair_style == "undercut":   # longer graying top, swept to screen-right over the crown, sides stay shaved
+            top = [(-96, -150), (-70, -214), (0, -236), (80, -226), (132, -180), (144, -128), (120, -104), (84, -124), (30, -118), (-30, -116), (-80, -122)]
+            t.poly(P(top), hc, LINE, INK); HAIR_POLY.append(top)
+            for k_ in range(6): t.line(P([(-80 + k_ * 26, -126 - k_ * 2), (-40 + k_ * 30, -200 + k_ * 4), (30 + k_ * 20, -222 + k_ * 10)]), hd, 1)
+            t.line(P([(-60, -196), (0, -222), (70, -214)]), hl, 4)
+            if st.temples:
+                for k_ in range(4): t.line(P([(-60 + k_ * 40, -140 - k_ * 4), (-20 + k_ * 40, -206 + k_ * 6)]), st.temples, 2)
+    elif st.hair_style == "braid":   # (long004) hair pulled back smooth from a center part, one long braid over the shoulder (screen-right)
+        outer = [(-122, 20), (-132, -90), (-108, -170), (-50, -212), (0, -220), (50, -212), (108, -170), (132, -90), (122, 20)]
+        inner = [(110, 14), (110, -50), (96, -86), (60, -104), (12, -118), (0, -126), (-12, -118), (-60, -104), (-96, -86), (-110, -50), (-110, 14)]
+        t.poly(P(outer + inner), hc, 0); HAIR_POLY.append(outer + inner); t.line(P(outer), INK, LINE); t.line(P(inner + [outer[0]]), INK, 1); t.line(P([outer[-1], inner[0]]), INK, LINE)
+        t.line(P([(-96, -160), (-40, -200), (0, -208)]), hl, 5); t.line(P([(96, -160), (40, -200), (0, -208)]), hl, 4)
+        strands((0, -216), [(-112, -10), (-100, -80), (-50, -112), (50, -112), (100, -80), (112, -10)])
+        # the braid: from behind the right ear down over the shoulder onto the chest, interlocking lobes, tie + tuft
+        path = [(-118, 30), (-128, 110), (-122, 200), (-110, 290), (-100, 380), (-94, 460), (-90, 530)]
+        for k_ in range(len(path) - 1):
+            (ax, ay), (bx, by) = path[k_], path[k_ + 1]
+            for j_, sgn in ((0, -1), (1, 1)):
+                cx_, cy_ = ax + (bx - ax) * (0.25 + 0.5 * j_), ay + (by - ay) * (0.25 + 0.5 * j_); w_ = 34 - k_ * 2.2
+                t.poly(P([(cx_ - sgn * w_ * 0.2, cy_ - 34), (cx_ + sgn * w_ * 0.9, cy_ - 8), (cx_ + sgn * w_ * 0.5, cy_ + 34), (cx_ - sgn * w_ * 0.7, cy_ + 12)]), hc, FINE, INK)
+                t.line(P([(cx_ - sgn * w_ * 0.1, cy_ - 22), (cx_ + sgn * w_ * 0.5, cy_ + 4)]), hl, 2)
+        t.poly(P([(-104, 524), (-76, 524), (-78, 546), (-102, 546)]), (40, 70, 60), 1, INK)
+        t.poly(P([(-100, 546), (-78, 546), (-72, 590), (-90, 606), (-108, 590)]), hc, FINE, INK)
     elif st.hair_style == "bun":   # (ep007) hair pulled back smooth into a round bun on the crown
         t.ell((X(-74), Y(-300), X(74), Y(-176)), hc, LINE, INK)                         # the bun
         for k in range(4): t.arc((X(-58 + k * 8), Y(-286 + k * 6), X(58 - k * 8), Y(-190 - k * 4)), 200 + k * 20, 340 + k * 10, hd, 1)
@@ -395,8 +448,8 @@ def person(st: Look, pose="idle", eyes="open", mouth="closed", look=(0.0, 0.0), 
         t.poly(P([(cx_ + nx * cw / 2 - dx / L_ * 14, cy_ + ny * cw / 2 - dy / L_ * 14), (cx_ + nx * cw / 2, cy_ + ny * cw / 2), (cx_ - nx * cw / 2, cy_ - ny * cw / 2),
                   (cx_ - nx * cw / 2 - dx / L_ * 14, cy_ - ny * cw / 2 - dy / L_ * 14)]), _sk(st.top, 0.85), FINE, INK)   # cuff
     walk = pose.startswith("walk")
-    if pose not in ("scared", "lift") and not walk: arm(-1)
-    if pose not in ("phone", "scared", "flash", "lift") and not walk: arm(1)
+    if pose not in ("scared", "lift", "carry", "push") and not walk: arm(-1)
+    if pose not in ("phone", "scared", "flash", "lift", "carry", "push") and not walk: arm(1)
     if walk:   # "walk<k>", k in -4..4: arms swing opposite to each other (front view: the forward hand rises toward the middle)
         k = int(pose[4:]) / 4.0
         for s in (-1, 1):
@@ -420,6 +473,14 @@ def person(st: Look, pose="idle", eyes="open", mouth="closed", look=(0.0, 0.0), 
         for s_ in (-1, 1):
             bent_arm(s_, (s_ * (B["dlt"] + 70), 150), (s_ * 120, -250), s_ > 0)
             hand(X(s_ * 116), Y(-300), -s_, 1.0)
+    elif pose == "carry":   # (long004) both arms bent, hands forward at waist height gripping the bottom of a load held against the body
+        for s_ in (-1, 1):
+            bent_arm(s_, (s_ * (B["eo"] + 6), 540), (s_ * (B["waist"] + 30), 690), s_ > 0)
+            hand(X(s_ * (B["waist"] + 34)), Y(730), -s_, 1.0)
+    elif pose == "push":   # (long004) both arms forward and up, palms on something in front at chest height (holding a door shut)
+        for s_ in (-1, 1):
+            bent_arm(s_, (s_ * (B["dlt"] + 30), 470), (s_ * 150, 380), s_ > 0)
+            hand(X(s_ * 150), Y(320), -s_, 1.1)
     elif pose == "flash":
         bent_arm(1, (B["dlt"] + 40, 520), (B["dlt"] + 130, 600))
         t.smooth = False

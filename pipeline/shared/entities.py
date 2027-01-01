@@ -722,3 +722,122 @@ def answerer_scare(k=1.0):
     img = (img * (1 - soot) + soot * np.array([60, 56, 54])).astype(np.uint8)
     return img
 
+
+
+# ================================================================ (long005) THE BRIGHT MAN (copied from long005/long5art.py; see LIBRARY.md)
+import functools, math, numpy as np, cv2
+from rt2 import Canvas, sh, INK
+def _bm_rect(c, x0, y0, x1, y1, fill, lw=2.0, line=INK):
+    c.shape([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], fill, lw, smooth=False, line=line)
+GLASS, GLASS_D, GLASS_L = (170, 214, 204), (112, 156, 150), (226, 246, 240)
+BRASS, BRASS_D = (184, 146, 70), (120, 90, 40)
+OILSKIN, OILSKIN_D = (196, 166, 64), (134, 110, 40)
+LIGHT = (255, 248, 214)
+BW, BFLOOR, BHEAD = 1000, 2160, (500, 320)
+
+def glow_at(rgb, pts, rad, col=LIGHT, k=1.0):
+    """additive soft glow at points (works on any rgb image)"""
+    h, w = rgb.shape[:2]; g = np.zeros((h // 4 + 1, w // 4 + 1), np.float32)
+    for (x, y) in pts:
+        if -rad * 3 < x < w + rad * 3 and -rad * 3 < y < h + rad * 3: cv2.circle(g, (int(x / 4), int(y / 4)), max(1, int(rad / 4)), 1.0, -1)
+    g = cv2.GaussianBlur(g, (0, 0), max(1.0, rad / 6)); g = cv2.resize(g, (w, h))
+    return np.clip(rgb.astype(np.float32) + g[..., None] * np.array(col, np.float32) * k, 0, 255).astype(np.uint8)
+
+def _ring(c, cx, cy, rx, ry, fill=GLASS, lw=2.2):
+    c.ell((cx - rx, cy - ry, cx + rx, cy + ry), fill, lw)
+    c.ell((cx - rx * 0.78, cy - ry * 0.55, cx + rx * 0.78, cy + ry * 0.55), sh(fill, 0.86), 1.2)
+    c.stroke([(cx - rx * 0.6, cy - ry * 0.35), (cx, cy - ry * 0.62), (cx + rx * 0.5, cy - ry * 0.4)], 2.2, GLASS_L)
+
+def lens_face(c, cx, cy, s=1.0, face=0.0):
+    """round faceted lens head: concentric glass ridges in a brass rim, one white burning point; face>0 cracks it into a radial smile"""
+    R0 = 150 * s
+    c.ell((cx - R0 - 14 * s, cy - R0 - 14 * s, cx + R0 + 14 * s, cy + R0 + 14 * s), BRASS, 2.6)
+    for k in range(6):
+        r = R0 * (1 - k * 0.15); col = [GLASS, GLASS_D, GLASS, GLASS_L, GLASS, GLASS_D][k]
+        c.ell((cx - r, cy - r * 1.02, cx + r, cy + r * 1.02), col, 1.6)
+        c.stroke([(cx - r * 0.7, cy - r * 0.62), (cx - r * 0.1, cy - r * 0.92)], 2.0 * s, GLASS_L)
+    for a in range(0, 360, 45):   # rim bolts
+        x = cx + math.cos(math.radians(a)) * (R0 + 7 * s); y = cy + math.sin(math.radians(a)) * (R0 + 7 * s); c.ell((x - 5 * s, y - 5 * s, x + 5 * s, y + 5 * s), BRASS_D, 0)
+    if face > 0.02:   # jagged radial crack opening like a grin below the point
+        pts = []
+        for j, a in enumerate(np.linspace(math.radians(15), math.radians(165), 11)):
+            rr = R0 * (0.82 if j % 2 == 0 else 0.5 + 0.1 * face)
+            pts.append((cx + math.cos(a) * rr * (0.5 + 0.5 * face), cy + 20 * s + math.sin(a) * rr * (0.35 + 0.55 * face)))
+        c.shape([(cx - R0 * 0.42 * (0.5 + 0.5 * face), cy + 30 * s)] + pts + [(cx + R0 * 0.42 * (0.5 + 0.5 * face), cy + 30 * s)], (255, 252, 236), 2.0, smooth=False)
+        for a in np.linspace(0, 2 * math.pi, 9, endpoint=False):
+            c.stroke([(cx + math.cos(a) * 20 * s, cy + math.sin(a) * 20 * s), (cx + math.cos(a + 0.2) * R0 * 0.95, cy + math.sin(a + 0.2) * R0 * 0.95)], 1.6, (40, 46, 44))
+    c.ell((cx - 26 * s, cy - 26 * s, cx + 26 * s, cy + 26 * s), (255, 255, 250), 0)
+
+def _rod(c, a, b, w):
+    dx, dy = b[0] - a[0], b[1] - a[1]; L_ = math.hypot(dx, dy) + 1e-6; nx, ny = -dy / L_ * w, dx / L_ * w
+    c.shape([(a[0] + nx, a[1] + ny), (b[0] + nx * 0.8, b[1] + ny * 0.8), (b[0] - nx * 0.8, b[1] - ny * 0.8), (a[0] - nx, a[1] - ny)], BRASS, 2.0, smooth=False)
+    c.stroke([(a[0] + nx * 0.5, a[1] + ny * 0.5), (b[0] + nx * 0.4, b[1] + ny * 0.4)], 2.4, (230, 200, 130), smooth=False)
+
+def prism_hand(c, wr, ang, L=1.0, spread=1.0, n=4):
+    """splinter-of-prism fingers: long thin glass shards fanning from a brass cuff"""
+    c.ell((wr[0] - 22, wr[1] - 22, wr[0] + 22, wr[1] + 22), BRASS_D, 2.0)
+    tips = []
+    for j in range(n):
+        a = math.radians(ang + (j - (n - 1) / 2) * 16 * spread); Lj = (230 + 50 * (1 - abs(j - (n - 1) / 2) / 2)) * L
+        tip = (wr[0] + math.cos(a) * Lj, wr[1] + math.sin(a) * Lj); p = (-math.sin(a) * 11, math.cos(a) * 11)
+        mid = (wr[0] + math.cos(a) * Lj * 0.45, wr[1] + math.sin(a) * Lj * 0.45)
+        c.shape([(wr[0] + p[0], wr[1] + p[1]), (mid[0] + p[0] * 1.3, mid[1] + p[1] * 1.3), tip, (mid[0] - p[0] * 1.1, mid[1] - p[1] * 1.1), (wr[0] - p[0], wr[1] - p[1])], GLASS_L, 1.6, smooth=False)
+        c.stroke([mid, tip], 1.4, (255, 190, 200)); c.stroke([(mid[0] + p[0] * 0.6, mid[1] + p[1] * 0.6), tip], 1.2, (170, 200, 255))   # rainbow edge
+        tips.append(tip)
+    return tips
+
+@functools.lru_cache(maxsize=48)
+def bright_man(face=0.0, reach=0.0, glow_k=1.0, rags=True, lean=0.0, seed=1):
+    """sprite BW x 2300 (RGBA): feet floor at y BFLOOR, head centre BHEAD. face 0 = a single burning point, 1 = cracked radial grin.
+    reach 0 = arms hanging, 1 = both arms forward/up, fingers spread toward camera."""
+    r = np.random.default_rng(seed); c = Canvas(BW, 2300); cx = 500
+    hot = []
+    # legs: two tall columns of stacked glass rings, brass-banded, ending in points (it never quite stands on the floor)
+    for s_ in (-1, 1):
+        x0 = cx + s_ * 80
+        for k in range(14):
+            y = 1300 + k * 60; rx = 46 - k * 1.2
+            _ring(c, x0 + s_ * k * 3, y, rx, 24, GLASS if k % 3 else GLASS_D, 1.8)
+            if k % 4 == 3: _bm_rect(c, x0 + s_ * k * 3 - rx - 4, y - 6, x0 + s_ * k * 3 + rx + 4, y + 6, BRASS, 1.4)
+        c.shape([(x0 + s_ * 42 - 34, 2130), (x0 + s_ * 42 + 34, 2130), (x0 + s_ * 42, 2175)], BRASS, 1.8, smooth=False)
+        hot += [(x0 + s_ * 20, 1500), (x0 + s_ * 30, 1800)]
+    # torso: a lens-like ribcage of wide glass rings stacked, narrowing to a waist, brass bands; light burning between the ribs
+    for k in range(13):
+        y = 560 + k * 60; rx = 230 - abs(k - 3.5) * 14 - max(0, k - 7) * 10
+        _ring(c, cx + lean * k * 4, y, rx, 40, [GLASS, GLASS_D, GLASS_L][k % 3], 2.2)
+        if k % 3 == 2: _bm_rect(c, cx + lean * k * 4 - rx - 6, y - 8, cx + lean * k * 4 + rx + 6, y + 8, BRASS, 1.6)
+        hot.append((cx + lean * k * 4, y))
+    c.stroke([(cx, 540), (cx + lean * 50, 1320)], 6, (255, 250, 230))          # the bright core
+    # oilskin rags over the shoulders (the keeper's coat it took)
+    if rags:   # narrow, filthy, shredded: hangs from the shoulders in long uneven strips, open down the front so the glass ribs show
+        OS, OSD = (150, 128, 56), (96, 80, 34)
+        for s_ in (-1, 1):
+            strips = []
+            for j in range(5):
+                x0 = cx + s_ * (70 + j * 46); L_ = 380 + r.uniform(0, 520) * (1 if j % 2 else 0.6)
+                c.shape([(x0 - 22, 470 + j * 12), (x0 + 24, 470 + j * 12), (x0 + s_ * 14 + 18, 470 + L_), (x0 + s_ * 10, 470 + L_ + 40), (x0 + s_ * 8 - 20, 470 + L_)], OS if j % 2 else OSD, 1.8, smooth=False)
+                c.stroke([(x0, 500 + j * 12), (x0 + s_ * 10, 440 + L_)], 1.2, (70, 60, 28))
+            c.shape([(cx + s_ * 60, 455), (cx + s_ * 250, 500), (cx + s_ * 280, 620), (cx + s_ * 150, 600), (cx + s_ * 80, 540)], OS, 2.0, smooth=False)   # shoulder yoke
+            for k in range(3): c.ell((cx + s_ * (140 + k * 40) - 9, 560 + k * 30 - 9, cx + s_ * (140 + k * 40) + 9, 560 + k * 30 + 9), (16, 16, 18), 0)   # holes
+    # arms: long brass rods with glass-ring joints, prism fingers
+    for s_ in (-1, 1):
+        sho = (cx + s_ * 250, 540)
+        k = reach
+        el = (cx + s_ * (320 + 60 * k), 940 - 320 * k); wr = (cx + s_ * (330 + 40 * k), 1340 - 700 * k)
+        a_dn, a_up = 90 - s_ * 8, (-60 if s_ > 0 else 240)
+        ang = a_dn + (a_up - a_dn) * k
+        _rod(c, sho, el, 18); _ring(c, el[0], el[1], 30, 22, GLASS, 1.8); _rod(c, el, wr, 15)
+        hot += prism_hand(c, wr, ang, 1.0 + 0.2 * reach, 1.0 + 0.6 * reach)
+    # neck + head
+    for k in range(3): _ring(c, cx, 470 - k * 30, 50 - k * 6, 16, GLASS_D, 1.6)
+    lens_face(c, BHEAD[0], BHEAD[1], 1.0, face)
+    rgb, m = c.done()
+    # glow: light burning inside + a halo around the whole figure (it is made of light)
+    rgb = glow_at(rgb, hot, 40, LIGHT, 0.4 * glow_k)
+    rgb = glow_at(rgb, [BHEAD], 90, LIGHT, 1.2 * glow_k)
+    halo = cv2.GaussianBlur(m, (0, 0), 26) * 0.55 * glow_k
+    m2 = np.maximum(m, halo)
+    add = np.clip(halo - m, 0, 1)[..., None]
+    rgb = np.clip(rgb.astype(np.float32) * (1 - add) + add * np.array(LIGHT, np.float32), 0, 255).astype(np.uint8)
+    return rgb, m2
+
